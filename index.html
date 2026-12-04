@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183d32">
+  <meta name="description" content="Stapeliad Collector — offline collection manager for natural stapeliads">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Stapeliad Collector</title>
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-icon" src="brand-icon.jpg" alt="" width="52" height="52">
+    <div class="brand-text">
+      <h1 id="brandName"></h1>
+      <div class="owner-line" id="ownerLine">
+        <button type="button" id="ownerShow" class="owner-btn"></button>
+        <form id="ownerForm" class="owner-form hidden" autocomplete="off">
+          <input id="ownerInput" maxlength="60" placeholder="Your name" aria-label="Collector's name">
+          <button type="submit" class="owner-save">Save</button>
+          <button type="button" id="ownerCancel" class="owner-cancel" aria-label="Cancel">×</button>
+        </form>
+      </div>
+      <p id="brandTag"></p>
+    </div>
+  </div>
+  <div class="status"><span class="dot" id="connDot"></span><span id="connection">Checking connection…</span></div>
+</header>
+
+<main>
+  <div id="updateBar" class="notice hidden">A new version is available. <button id="updateNow" class="smallbtn">Reload to update</button></div>
+  <div id="demoBar" class="notice demo-bar hidden"><span><strong>DEMO VERSION</strong> — this is a sample collection. Try anything: add plants, take photos, log flowering, print labels. Nothing here affects a real collection.</span> <button id="demoReset" class="smallbtn">Reset demo</button></div>
+  <div id="migrateBar" class="notice hidden"><span>Found plant records from an earlier version (v1.1 / v1.2) on this device.</span> <button id="migrateNow" class="smallbtn">Copy my data into v1.5</button> <button id="migrateDismiss" class="smallbtn">Not now</button></div>
+  <div id="backupBanner" class="notice hidden"><span id="backupText"></span> <button id="backupNow" class="smallbtn">Back up now</button> <button id="backupLater" class="smallbtn">Later</button></div>
+
+  <section id="welcomeCard" class="welcome hidden" aria-label="Getting started">
+    <div class="welcome-head">
+      <div><p class="eyebrow">WELCOME</p><h2>Start your stapeliad record in three steps</h2></div>
+      <button type="button" id="welcomeDismiss" class="smallbtn">Got it, hide this</button>
+    </div>
+    <ol class="welcome-steps">
+      <li id="wsName"><span class="ws-tick">1</span><div><strong>Add your name</strong><small>It shows at the top as “Collection of …”.</small></div><button type="button" class="btn secondary" id="wsNameBtn">Add name</button></li>
+      <li id="wsPlant"><span class="ws-tick">2</span><div><strong>Add your first plant</strong><small>Choose the genus and species from the list, then take a photo.</small></div><button type="button" class="btn primary" id="wsPlantBtn">＋ Add plant</button></li>
+      <li id="wsHome"><span class="ws-tick">3</span><div><strong>Add the app to your Home Screen</strong><small>It then opens like a normal app, and your phone keeps your records safe.</small></div><button type="button" class="btn secondary" id="wsHomeBtn">How?</button></li>
+    </ol>
+    <div id="homeHelp" class="home-help hidden">
+      <p><strong>iPhone (Safari):</strong> tap the Share button <span aria-hidden="true">⎋</span> at the bottom, then <em>Add to Home Screen</em>.</p>
+      <p><strong>Android (Chrome):</strong> tap the ⋮ menu at the top right, then <em>Add to Home screen</em> or <em>Install app</em>.</p>
+      <button type="button" id="installBtn" class="btn primary hidden">Install app now</button>
+    </div>
+  </section>
+
+  <section class="hero hero-cover" id="heroCover" aria-label="Stapeliad Collector cover">
+    <img src="research-cover.jpg" alt="Stapeliad Collector — illustrative cover artwork of stapeliad flowers (not a scientific photograph)">
+    <button type="button" id="toggleHero" class="cover-toggle" aria-expanded="true">Hide cover</button>
+  </section>
+
+  <section class="toolbar" aria-label="Search and filters">
+    <label class="searchbox"><span>⌕</span><input id="search" type="search" placeholder="Search your plants" autocomplete="off" spellcheck="false"></label>
+    <button type="button" id="filterToggle" class="btn secondary" aria-expanded="false" aria-controls="filterPanel">☰ Filter <span id="filterBadge" class="filter-badge hidden"></span></button>
+    <button type="button" id="scanLabelBtn" class="btn secondary adv" title="Scan a plant ID label">▦ Scan label</button>
+  </section>
+  <section id="filterPanel" class="filter-panel hidden" aria-label="Filters">
+    <label>Show
+      <select id="statusFilter" aria-label="Filter by status">
+        <option value="all">Everything</option>
+        <option value="collection" selected>My plants</option>
+        <option value="propagating" class="adv-opt">Rooting / propagating</option>
+        <option value="reference">Wishlist</option>
+        <option value="deceased">Lost plants</option>
+      </select>
+    </label>
+    <label>Genus<select id="genusFilter" aria-label="Filter by genus"><option value="">All genera</option></select></label>
+    <label class="adv">Growth season
+      <select id="dormancyFilter" aria-label="Filter by growing season">
+        <option value="">All growth seasons</option>
+        <option value="summer">Summer growers</option>
+        <option value="winter">Winter growers</option>
+        <option value="opportunistic">Opportunistic / Year-round</option>
+      </select>
+    </label>
+    <div class="filter-chips">
+      <button type="button" id="favouritesOnly" class="btn secondary">☆ Favourites</button>
+      <button type="button" id="hasPhotoOnly" class="btn secondary">📷 With photos</button>
+      <button type="button" id="treatmentsDueOnly" class="btn secondary hidden">⚠ Treatment due</button>
+      <button type="button" id="clearFilters" class="btn secondary hidden">Clear filters</button>
+    </div>
+  </section>
+  <div id="searchHint" class="search-hint hidden"></div>
+
+  <section class="stats" id="statsBar" aria-label="Collection summary">
+    <button type="button" class="stat-btn" data-stat-status="collection"><strong id="collectionCount">0</strong><span>Plants</span></button>
+    <button type="button" class="stat-btn adv" data-stat-status="reference"><strong id="referenceCount">0</strong><span>Wishlist</span></button>
+    <div class="stat-box adv"><strong id="genusCount">0</strong><span>Genera</span></div>
+    <button type="button" class="stat-btn" id="statFlowerBtn"><strong id="flowerCount">0</strong><span>Flowered this year</span></button>
+    <button type="button" class="stat-btn" id="statDueBtn"><strong id="dueCount">0</strong><span>Treatments due</span></button>
+    <button type="button" class="stat-btn adv" id="statLossBtn"><strong id="lossCount">0</strong><span>Losses</span></button>
+  </section>
+
+  <section id="duePanel" class="due-panel hidden" aria-live="polite">
+    <div class="due-head">
+      <div>
+        <p class="eyebrow">PLANT HEALTH REMINDERS</p>
+        <h3>Upcoming &amp; overdue treatments</h3>
+      </div>
+      <button type="button" id="toggleDuePanel" class="smallbtn">Hide</button>
+    </div>
+    <div id="dueList" class="treat-list"></div>
+  </section>
+
+  <section id="lossPanel" class="loss-panel hidden adv">
+    <div class="due-head">
+      <div>
+        <p class="eyebrow">LEARN FROM LOSSES</p>
+        <h3>Losses by genus</h3>
+      </div>
+      <button type="button" id="toggleLossPanel" class="smallbtn">Hide</button>
+    </div>
+    <div id="lossSummary" class="loss-causes"></div>
+    <div class="table-wrap"><table class="loss-table">
+      <thead><tr><th>Genus</th><th>Pots grown</th><th>Lost</th><th>Loss rate</th><th>Main cause</th></tr></thead>
+      <tbody id="lossTableBody"></tbody>
+    </table></div>
+    <small class="treatnote">“Pots grown” counts every pot you have recorded in the genus, including those now lost. Wishlist entries are not counted.</small>
+  </section>
+
+  <details class="guide-drawer" id="guideDrawer">
+    <summary>
+      <div>
+        <p class="eyebrow">CULTIVATION REFERENCE</p>
+        <h2>Growing medium &amp; watering guide</h2>
+      </div>
+      <span class="guide-badge">Tap to read / collapse</span>
+    </summary>
+    <section class="about">
+      <p class="about-intro">There is no one perfect growing medium, but the basis of any mix is <strong>drainage</strong>. Stapeliads dislike prolonged wet roots—over-watering, rather than fungus alone, is the usual trigger for root rot. Adapt your mineral grit ratio to your climate, pot type (terracotta vs. plastic), and whether the taxon is a summer or winter grower.</p>
+      <div class="about-facts">
+        <div><strong>Drainage</strong><span>comes first</span></div>
+        <div><strong>7–10 days</strong><span>in warm summer growth; mist/dry in dormancy</span></div>
+        <div><strong>70–90% grit</strong><span>recommended for arid/winter-growing genera</span></div>
+        <div><strong>Slightly acid</strong><span>pH preferred by most species</span></div>
+      </div>
+      <div class="mix-warning">
+        <strong>Collector note on mineral vs. organic balance:</strong> The traditional 10-part recipe below has high organic/water-retaining content (vermiculite, perlite, peat, sawdust, compost) and suits fast-drying clay pots in hot, arid regions (e.g., Karoo / Western Cape summer). For humid greenhouses, plastic pots, or rot-prone genera (<em>Pseudolithos</em>, <em>Hoodia</em>, <em>Larryleachia</em>, <em>Richtersveldia</em>, <em>Quaqua</em>, <em>Pectinaria</em>), reduce organics to 10–30% and bulk up with coarse pumice, granite, or crushed sandstone.
+      </div>
+      <div class="about-grid">
+        <article><h3><span class="num">1</span>Vermiculite</h3><p>Loosens the soil and retains moisture (skip or reduce in humid climates).</p></article>
+        <article><h3><span class="num">2</span>Perlite</h3><p>Helps aeration and moderate water retention.</p></article>
+        <article><h3><span class="num">3</span>Ground acid peat moss</h3><p>Stapeliads generally prefer slightly acidic root zones.</p></article>
+        <article><h3><span class="num">4</span>Well-rotted stable sawdust</h3><p>Rich in aged organic matter; ensure it is fully composted and not fresh.</p></article>
+        <article><h3><span class="num">5</span>Crushed sandstone</h3><p>Mimics rocky outcrops and granite/sandstone habitats, supplying trace minerals and sharp drainage.</p></article>
+        <article><h3><span class="num">6</span>Sterile silica sand</h3><p>Coarse pool-filter grade keeps the substrate open and prevents compaction.</p></article>
+        <article><h3><span class="num">7</span>Good garden compost</h3><p>Adds nutrients. Lumbri in Tulbagh sells a good compost.</p><p class="contact"><strong>Lumbri Compost</strong><br>Leeuwrivier Farm nr 240, Tulbagh<br>Phone: <a href="tel:+27824531092">+27 82 453 1092</a></p></article>
+        <article><h3><span class="num">8</span>Ground bone meal</h3><p>A light handful per wheelbarrow batch (~N 4%, P 9.5%, Ca 20%, plus trace minerals).</p></article>
+        <article><h3><span class="num">9</span>Low-nitrogen fertilizer</h3><p>A small handful per large batch; avoid pushing soft, rot-prone growth.</p></article>
+        <article><h3><span class="num">10</span>Virikop (copper fungicide)</h3><p>Use sparingly as a measured drench rather than dry-mixing freely in small pot batches to avoid copper buildup; wear gloves and a dust mask.</p></article>
+      </div>
+      <div class="mix-how"><h3>How much of each?</h3><p>Take one equal measure of ingredients 1 to 7 (adjusting organics downward for sensitive arid species). Add a small handful of bone meal and general fertilizer per wheelbarrow batch, and apply copper fungicide strictly according to label dilution.</p></div>
+    </section>
+  </details>
+
+  <section class="sectionhead">
+    <div><p class="eyebrow">YOUR COLLECTION</p><h2>My plants</h2></div>
+    <div class="headactions">
+      <div class="seg" role="group" aria-label="View"><button type="button" id="viewCards">Cards</button><button type="button" id="viewList">List</button></div>
+      <button type="button" id="expandAll" class="btn secondary adv">Expand all</button>
+      <button type="button" id="collapseAll" class="btn secondary adv">Collapse all</button>
+      <button type="button" id="addRecord" class="btn primary">＋ Add plant</button>
+    </div>
+  </section>
+
+  <div id="notice" class="notice hidden"></div>
+  <section id="plantGrid" class="plant-groups" aria-live="polite"></section>
+
+  <section class="sectionhead toolshead"><div><p class="eyebrow">KEEP YOUR RECORDS SAFE</p><h2>Backup &amp; sharing</h2></div></section>
+  <section class="management">
+    <article class="manage-card backup-card">
+      <div class="manage-icon">💾</div>
+      <div>
+        <h3>Backup &amp; restore</h3>
+        <p>Your plants are saved <strong>only on this device</strong> — nothing is stored online. Make a backup regularly and keep a copy on your PC.</p>
+        <p class="last-backup" id="lastBackupText">No backup made yet.</p>
+        <div class="btn-row">
+          <button type="button" id="exportData" class="btn primary">💾 Back up now</button>
+          <label class="btn secondary filebutton">↺ Restore from a backup<input id="restoreFile" type="file" accept=".json,application/json"></label>
+        </div>
+        <details class="backup-help">
+          <summary>How do I get my backup onto my PC?</summary>
+          <ol>
+            <li>Tap <strong>Back up now</strong>. On most phones a share menu opens: choose <em>Email</em>, <em>WhatsApp</em>, <em>Google Drive</em> or <em>OneDrive</em> and send it to yourself. If no menu opens, the file is saved in your phone’s <em>Downloads</em>.</li>
+            <li>On your PC, save the file (it is called <code>stapeliad-collector-backup-…json</code>) in a folder such as <em>Documents › Stapeliad backups</em>. Keep the latest few.</li>
+            <li>To restore on a new phone or on your PC, open the app, tap <strong>Restore from a backup</strong> and choose the file. Restoring adds and updates plants; it never deletes anything.</li>
+          </ol>
+        </details>
+        <button type="button" id="exportCsv" class="linkbtn">Download a plant table for Excel (.csv)</button>
+        <span class="storage-label" id="storageInfo">Stored on this device</span>
+      </div>
+    </article>
+    <article class="manage-card share-card">
+      <div class="manage-icon">📄</div>
+      <div>
+        <h3>Share a plant list</h3>
+        <p>A Word document with <strong>only genus and species names</strong>, grouped by genus — for other collectors or trading lists. No plant codes, localities, notes, permits or photos are included.</p>
+        <label class="checkbox-row"><input type="checkbox" id="shareCollectionOnly" checked> Only plants in my collection (skip wishlist and losses)</label>
+        <button type="button" id="exportShare" class="btn secondary">Export plant list (Word)</button>
+      </div>
+    </article>
+    <article class="manage-card adv">
+      <div class="manage-icon">▦</div>
+      <div>
+        <h3>Plant ID codes &amp; labels</h3>
+        <p>Every pot in your collection gets a permanent code such as <code>STA-GIG-0012</code>, built from the genus and species name plus a unique number. Print labels with the code, name and a QR code, then scan the label to open that plant.</p>
+        <div class="btn-row">
+          <button type="button" id="assignCodes" class="btn secondary">Assign missing codes</button>
+          <button type="button" id="openLabels" class="btn secondary">🏷 Print labels…</button>
+        </div>
+        <span class="storage-label" id="codeInfo"></span>
+      </div>
+    </article>
+    <article class="manage-card adv">
+      <div class="manage-icon">⚗</div>
+      <div>
+        <h3>My treatment products</h3>
+        <p>Keep a list of the products you actually use. They are suggested when you log a treatment, and the app reminds you when the same product has been used three times in a row.</p>
+        <button type="button" id="openProducts" class="btn secondary">Manage my products</button>
+      </div>
+    </article>
+    <article class="manage-card adv">
+      <div class="manage-icon">⇧</div>
+      <div>
+        <h3>Import plant data</h3>
+        <p>Load a v1.0, v1.1 or v1.2 JSON or CSV file. Matching IDs, plant codes or SI numbers update existing entries; blank cells never overwrite your data.</p>
+        <label class="checkbox-row"><input type="checkbox" id="importEmptyAsRef" checked> Import blank checklist records as <em>Wishlist / Reference</em></label>
+        <div class="btn-row">
+          <label class="btn secondary filebutton">Choose data file<input id="importFile" type="file" accept=".json,.csv,application/json,text/csv"></label>
+          <button type="button" id="loadSampleBtn" class="btn secondary">Load sample</button>
+        </div>
+      </div>
+    </article>
+    <article class="manage-card adv">
+      <div class="manage-icon">✦</div>
+      <div>
+        <h3>Taxonomy cleanup</h3>
+        <p>Fix known typos, collapse double spaces, link known synonyms in <em>Accepted name</em>, and merge empty duplicate stubs. Undo is available.</p>
+        <button type="button" id="cleanupTaxonomy" class="btn secondary">Check &amp; clean taxonomy</button>
+      </div>
+    </article>
+  </section>
+
+  <section class="settings-card" aria-label="Settings">
+    <label class="switch-row">
+      <span><strong>Show advanced features</strong><small>Plant ID labels &amp; QR codes, legal and CITES fields, accepted names, growth-season filter, treatment product list, losses by genus, import and taxonomy tools.</small></span>
+      <input type="checkbox" id="advancedToggle" role="switch">
+      <span class="switch" aria-hidden="true"></span>
+    </label>
+  </section>
+
+  <footer><span id="footerName"></span><span id="footerNote"></span></footer>
+  <p class="copyright">© 2026 Henry van der Schyff. All rights reserved.</p>
+</main>
+
+<!-- ============ PLANT RECORD DIALOG ============ -->
+<dialog id="recordDialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">PLANT RECORD</p><h2 id="dialogTitle">Add a plant</h2></div>
+    <button type="button" class="close" id="closeDialog" aria-label="Close">×</button>
+  </div>
+
+  <div class="dialog-tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="details" role="tab" aria-selected="true">Plant</button>
+    <button type="button" class="tab-btn" data-tab="photos" role="tab" aria-selected="false">Photos &amp; flowers</button>
+    <button type="button" class="tab-btn" data-tab="treatments" role="tab" aria-selected="false">Pests &amp; treatments</button>
+  </div>
+
+  <form id="recordForm" method="dialog">
+    <input type="hidden" id="recordId">
+
+    <div class="tab-panel" data-panel="details">
+      <div class="formgrid">
+        <div class="wide codebox adv" id="codeBox">
+          <div class="codebox-main">
+            <span class="eyebrow">PLANT ID CODE</span>
+            <strong id="plantCodeDisplay">—</strong>
+            <small id="codeHint"></small>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="printOneLabel" class="smallbtn">🏷 Print label</button>
+            <button type="button" id="newCode" class="smallbtn">Issue new code</button>
+          </div>
+        </div>
+        <label>Status
+          <select id="status">
+            <option value="collection">In my collection</option>
+            <option value="propagating" class="adv-opt">Rooting / propagating</option>
+            <option value="reference">Wishlist (I don’t have it yet)</option>
+            <option value="deceased">Lost (the plant died)</option>
+          </select>
+        </label>
+        <div class="wide picker">
+          <span class="eyebrow">CHOOSE YOUR PLANT FROM THE LIST</span>
+          <div class="subgrid">
+            <label>Genus *
+              <select id="genusPick"></select>
+              <input id="genus" class="hidden" list="genusList" placeholder="Type the genus" autocomplete="off"><datalist id="genusList"></datalist>
+            </label>
+            <label>Species *<select id="speciesPick"></select></label>
+          </div>
+        </div>
+        <label class="wide">Plant name * <small>— filled in for you; edit only if needed</small><input id="scientificName" required list="nameList" placeholder="Choose a genus and species above, or type the name" autocomplete="off" spellcheck="false"><datalist id="nameList"></datalist>
+          <small id="nameCheck" class="namecheck"></small>
+        </label>
+
+        <div class="wide lossbox hidden" id="lossBox">
+          <div class="subgrid">
+            <label>Date lost<input id="lossDate" type="date"></label>
+            <label>Cause of loss
+              <select id="lossCause">
+                <option value="">Not recorded</option>
+                <option value="Stem / black rot">Stem / black rot</option>
+                <option value="Root rot">Root rot</option>
+                <option value="Mealybug">Mealybug</option>
+                <option value="Root mealybug">Root mealybug</option>
+                <option value="Other pest">Other pest (scale, mites…)</option>
+                <option value="Cold / frost">Cold / frost</option>
+                <option value="Heat / sunburn">Heat / sunburn</option>
+                <option value="Overwatering">Overwatering</option>
+                <option value="Drought / desiccation">Drought / desiccation</option>
+                <option value="Graft failure">Graft failure</option>
+                <option value="Theft / animal damage">Theft / animal damage</option>
+                <option value="Unknown">Unknown</option>
+              </select>
+            </label>
+            <label class="wide">What happened? (helps you learn)<input id="lossNotes" placeholder="e.g. Soft black base after cold wet week in June"></label>
+          </div>
+        </div>
+
+        <label>Date you got it<input id="acquiredDate" type="date"></label>
+        <label class="wide">Where did you get it?<input id="acquiredFrom" placeholder="Nursery, friend, plant fair…"></label>
+        <label class="wide">Notes<textarea id="notes" rows="3" placeholder="Anything you want to remember: potting mix, watering, how it is growing…"></textarea></label>
+
+        <details class="wide more-details" id="moreDetails">
+          <summary>More details <small>(optional)</small></summary>
+          <div class="formgrid inner">
+        <label>Propagation type
+          <select id="propagationType">
+            <option value="">Unspecified</option>
+            <option value="cutting">Rooted cutting</option>
+            <option value="seed">Seed-grown</option>
+            <option value="grafted">Grafted</option>
+            <option value="division">Division</option>
+          </select>
+        </label>
+        <label>Growth / dormancy season
+          <select id="dormancy">
+            <option value="">Unspecified</option>
+            <option value="summer">Summer grower (winter rest)</option>
+            <option value="winter">Winter grower (summer rest)</option>
+            <option value="opportunistic">Opportunistic / Year-round</option>
+          </select>
+        </label>
+        <label>Flowering season<input id="floweringSeason" placeholder="e.g. Late summer to autumn"></label>
+        <label class="wide">Where it grows in the wild (locality)<textarea id="locality" rows="2" placeholder="Provenance, elevation, substrate notes…"></textarea></label>
+        <label class="adv">Family<input id="family" list="familyList" placeholder="Apocynaceae" autocomplete="off"><datalist id="familyList"></datalist></label>
+        <label class="wide adv">Accepted name / synonym<input id="acceptedName" placeholder="e.g. Synonym of Orbea sprengeri"></label>
+        <div class="wide section-divider adv"><span>LEGAL &amp; CONSERVATION</span></div>
+        <label class="adv">Source / legality
+          <select id="sourceLegality">
+            <option value="">Not recorded</option>
+            <option value="nursery">Nursery-propagated (legal trade)</option>
+            <option value="permit">Wild-collected under permit</option>
+            <option value="exchange">Collector exchange with paperwork</option>
+            <option value="unknown">Unknown / no paperwork</option>
+          </select>
+        </label>
+        <label class="adv">Permit number(s)<input id="permitNumber" placeholder="Provincial / CITES permit no."></label>
+        <label class="adv">CITES listing
+          <select id="citesAppendix">
+            <option value="">Not recorded</option>
+            <option value="none">Not CITES-listed</option>
+            <option value="II">Appendix II</option>
+            <option value="I">Appendix I</option>
+          </select>
+          <small id="citesHint" class="namecheck"></small>
+        </label>
+        <label class="checkline adv"><span><input type="checkbox" id="sensitiveLocality"> <strong>Sensitive locality</strong></span><small>Locality is withheld when you export a shareable list.</small></label>
+          </div>
+        </details>
+
+
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" data-panel="photos">
+      <div class="formgrid">
+        <label>Photo type (for camera &amp; gallery)
+          <select id="photoLabel">
+            <option value="Flower face">Flower face</option>
+            <option value="Corona macro">Corona macro (high resolution)</option>
+            <option value="Side / tube">Side / tube</option>
+            <option value="Stem / habit">Stem / habit</option>
+            <option value="Label / tag">Label / tag</option>
+            <option value="General">General</option>
+          </select>
+        </label>
+        <div class="camera-buttons">
+          <span class="cam-label">Add photos</span>
+          <div class="btn-row">
+            <button type="button" id="takePhotoBtn" class="btn primary">📷 Take photo</button>
+            <button type="button" id="takeMacroBtn" class="btn secondary macro-btn">🔬 Macro photo</button>
+            <label class="btn secondary filebutton">🖼 From gallery<input id="photo" type="file" accept="image/*" multiple></label>
+          </div>
+        </div>
+        <div class="wide">
+          <div id="photoGallery" class="photo-gallery"></div>
+          <small>Photos are stored offline on this device. Corona macro photos are kept at higher resolution so the corona and hairs stay sharp when you zoom in. Tap a photo to inspect it.</small>
+        </div>
+        <details class="wide macro-tips">
+          <summary>🔬 Macro photography tips for corona detail</summary>
+          <ul>
+            <li>Use your phone's macro mode (or a clip-on macro lens) and fill the frame with the corona.</li>
+            <li>Tap the screen on the corona to focus, then hold still — rest the phone on the pot rim.</li>
+            <li>Use soft side-light (not direct sun or flash) to show the shape of the lobes and papillae.</li>
+            <li>Take three shots: flower face, corona macro, and side view of the tube. These are what identification keys compare.</li>
+            <li>Include the plant label in one photo so the photo can always be matched to the right pot.</li>
+          </ul>
+        </details>
+        <div class="wide section-divider"><span>FLOWERING LOG</span></div>
+        <div class="wide">
+          <div id="flowerLogList" class="flower-log"></div>
+          <div class="flower-add">
+            <label>Date<input id="fDate" type="date"></label>
+            <label class="grow">Note<input id="fNote" placeholder="e.g. 3 buds open, strong scent, flies visiting"></label>
+            <button type="button" id="addFlowerEvent" class="btn secondary">＋ Log flowering</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="tab-panel hidden" data-panel="treatments">
+    <div class="treatbox" id="treatBox">
+      <div class="treathead">
+        <div>
+          <p class="eyebrow">PLANT HEALTH</p>
+          <h3>Pest &amp; fungus treatments</h3>
+          <small id="treatGenusLabel"></small>
+        </div>
+      </div>
+      <div id="treatmentList" class="treat-list"></div>
+      <div id="treatAddBox" class="treatadd">
+        <input type="hidden" id="tEditId">
+        <div class="formgrid treatgrid">
+          <label>Apply to
+            <select id="tScope">
+              <option value="specimen">This plant only</option>
+              <option value="genus">All my plants in this genus</option>
+              <option value="collection">All my plants</option>
+            </select>
+          </label>
+          <label>Type<select id="tType"><option>Pest</option><option>Fungus</option><option>Preventative</option></select></label>
+          <label>Pest / issue<input id="tIssue" placeholder="e.g. Root mealybug, black rot"></label>
+          <label>Product used<input id="tProduct" list="myProductsList" placeholder="Type the product you use" autocomplete="off"><datalist id="myProductsList"></datalist><small>New products are saved to <em>My products</em> and suggested next time.</small></label>
+          <label>Date treated<input id="tDate" type="date"></label>
+          <label>Repeat every
+            <select id="tInterval">
+              <option value="">Once only</option>
+              <option value="7">7 days</option>
+              <option value="10">10 days</option>
+              <option value="14">14 days</option>
+              <option value="21">21 days</option>
+              <option value="28">28 days</option>
+              <option value="42">6 weeks</option>
+              <option value="60">2 months</option>
+              <option value="90">3 months</option>
+              <option value="182">6 months</option>
+            </select>
+          </label>
+          <label>Next due<input id="tNext" type="date"></label>
+          <label class="wide">Notes<input id="tNotes" placeholder="Dose, severity, result…"></label>
+          <div class="wide rotation-hint hidden" id="rotationHint"></div>
+        </div>
+        <div class="treatbtns">
+          <button type="button" id="manageProductsInline" class="btn secondary adv">My products</button>
+          <span class="spacer"></span>
+          <button type="button" id="cancelTreatEdit" class="btn secondary hidden">Cancel edit</button>
+          <button type="button" id="saveTreat" class="btn primary">＋ Add treatment</button>
+        </div>
+        <small class="treatnote">Treatments save immediately. With <em>Repeat every</em>, pressing <em>Mark done</em> logs the application and schedules the next one. Always follow the product label.</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="dialogactions">
+    <button type="button" id="deleteRecord" class="btn danger hidden">Delete</button>
+    <button type="button" id="cloneRecord" class="btn secondary hidden">＋ Another pot</button>
+    <span></span>
+    <button type="button" id="cancelDialog" class="btn secondary">Cancel</button>
+    <button type="submit" form="recordForm" id="saveRecordBtn" class="btn primary">Save record</button>
+  </div>
+</dialog>
+
+<!-- ============ FLOWERING TODAY ============ -->
+<dialog id="flowerDialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">FLOWERING TODAY</p><h2 id="flowerTitle">Log flowering</h2></div>
+    <button type="button" class="close" id="closeFlower" aria-label="Close">×</button>
+  </div>
+  <div class="flower-body">
+    <div id="flowerShots" class="photo-gallery"></div>
+    <div class="shot-buttons">
+      <button type="button" class="btn secondary" data-shot="Flower face">📷 Flower face</button>
+      <button type="button" class="btn secondary" data-shot="Corona macro">🔬 Corona macro</button>
+      <button type="button" class="btn secondary" data-shot="Side / tube">📷 Side / tube</button>
+    </div>
+    <div class="formgrid flat">
+      <label>Date<input id="flowerDate" type="date"></label>
+      <label>Note<input id="flowerNote" placeholder="Optional"></label>
+    </div>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="cancelFlower" class="btn secondary">Cancel</button>
+    <button type="button" id="saveFlower" class="btn primary">Save flowering</button>
+  </div>
+</dialog>
+<input type="file" id="captureInput" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="eventPhotoInput" accept="image/*" multiple class="hidden">
+
+<!-- ============ CAMERA ============ -->
+<dialog id="cameraDialog" class="camera-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">CAMERA</p><h2 id="cameraTitle">Take photo</h2></div>
+    <button type="button" class="close" id="closeCamera" aria-label="Close camera">×</button>
+  </div>
+  <div class="camera-stage" id="cameraStage">
+    <video id="cameraVideo" playsinline muted autoplay></video>
+    <div class="camera-guide hidden" id="macroGuide"></div>
+    <span class="camera-mode" id="cameraMode">Flower face</span>
+    <div class="camera-flash" id="cameraFlash"></div>
+  </div>
+  <div class="camera-controls">
+    <div class="seg cam-seg" role="group" aria-label="Photo type">
+      <button type="button" data-cam-label="Flower face">Flower</button>
+      <button type="button" data-cam-label="Corona macro">🔬 Macro</button>
+      <button type="button" data-cam-label="Side / tube">Side / tube</button>
+      <button type="button" data-cam-label="Stem / habit">Stem</button>
+    </div>
+    <div class="cam-sliders">
+      <label id="zoomWrap" class="hidden">Zoom <input type="range" id="camZoom" step="0.1"></label>
+      <label id="focusWrap" class="hidden">Focus <span class="range-ends">near</span><input type="range" id="camFocus" step="0.001"><span class="range-ends">far</span></label>
+      <button type="button" id="camTorch" class="smallbtn hidden">💡 Light</button>
+    </div>
+    <p id="cameraStatus" class="treatnote"></p>
+    <div id="camThumbs" class="flower-thumbs"></div>
+  </div>
+  <div class="dialogactions">
+    <button type="button" id="camNative" class="btn secondary">Phone camera app</button>
+    <span></span>
+    <button type="button" id="camDone" class="btn secondary">Done</button>
+    <button type="button" id="camShutter" class="btn primary shutter">● Take photo</button>
+  </div>
+</dialog>
+
+<!-- ============ LABELS ============ -->
+<dialog id="labelDialog" class="wide-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">PLANT ID LABELS</p><h2>Print labels</h2></div>
+    <button type="button" class="close" id="closeLabels" aria-label="Close">×</button>
+  </div>
+  <div class="formgrid label-controls">
+    <label>Which plants
+      <select id="labelWhich">
+        <option value="needed">New or outdated labels only</option>
+        <option value="all">All pots in my collection</option>
+        <option value="filtered">Plants currently shown in the list</option>
+        <option value="one" hidden>This plant</option>
+      </select>
+    </label>
+    <label>Label size
+      <select id="labelSize">
+        <option value="stake">Pot stake 60 × 18 mm</option>
+        <option value="sticker">Sticker 50 × 30 mm</option>
+        <option value="large">Large 70 × 40 mm</option>
+      </select>
+    </label>
+    <label class="checkline"><span><input type="checkbox" id="labelQr" checked> Include QR code</span></label>
+  </div>
+  <p class="label-count" id="labelCount"></p>
+  <div id="labelPreview" class="label-sheet"></div>
+  <div class="dialogactions">
+    <small class="treatnote">Use waterproof label stock or laminate. Labels are marked as printed so you can see which pots still need one.</small>
+    <span></span>
+    <button type="button" id="cancelLabels" class="btn secondary">Close</button>
+    <button type="button" id="printLabels" class="btn primary">🖨 Print</button>
+  </div>
+</dialog>
+<div id="printRoot" class="label-sheet"></div>
+
+<!-- ============ SCAN LABEL ============ -->
+<dialog id="scanDialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">FIND A PLANT</p><h2>Scan a plant label</h2></div>
+    <button type="button" class="close" id="closeScan" aria-label="Close">×</button>
+  </div>
+  <div class="scan-body">
+    <video id="scanVideo" playsinline muted class="hidden"></video>
+    <p id="scanStatus" class="treatnote"></p>
+    <div class="flower-add">
+      <label class="grow">Or type the plant code<input id="scanManual" placeholder="e.g. STA-GIG-0012" autocomplete="off" spellcheck="false"></label>
+      <button type="button" id="scanGo" class="btn primary">Open plant</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ PRODUCT LIBRARY ============ -->
+<dialog id="productDialog" class="wide-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">TREATMENT PRODUCTS</p><h2>My products</h2></div>
+    <button type="button" class="close" id="closeProducts" aria-label="Close">×</button>
+  </div>
+  <div class="product-body">
+    <p class="treatnote">Add the pesticides and fungicides you use. Always follow the product label.</p>
+    <div id="productList" class="product-list"></div>
+    <div class="formgrid flat product-form">
+      <input type="hidden" id="pEditId">
+      <label>Product name<input id="pName" placeholder="e.g. the brand name on the bottle"></label>
+      <label>Type<select id="pType"><option>Pest</option><option>Fungus</option><option>Preventative</option></select></label>
+      <label class="wide">Notes<input id="pNotes" placeholder="Dilution from the label, safety notes…"></label>
+    </div>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="cancelProductEdit" class="btn secondary hidden">Cancel edit</button>
+    <button type="button" id="saveProduct" class="btn primary">＋ Add product</button>
+  </div>
+</dialog>
+
+<dialog id="photoLightbox" class="lightbox-dialog">
+  <div class="lightbox-bar">
+    <span id="lightboxCaption">Specimen photo</span>
+    <span class="lightbox-tools"><button type="button" class="smallbtn" id="zoomToggle">🔍 Zoom</button><button type="button" class="close" id="closeLightbox" aria-label="Close photo">×</button></span>
+  </div>
+  <div class="lightbox-body" id="lightboxBody"><img id="lightboxImg" alt="Full size specimen photograph"></div>
+</dialog>
+
+<button type="button" id="fabAdd" class="fab" aria-label="Add a plant">＋ <span>Add plant</span></button>
+
+<div id="toast" class="toast hidden"><span id="toastMsg"></span><button type="button" id="toastUndo" class="smallbtn">Undo</button></div>
+
+<script src="config.js"></script>
+<script src="qr.js"></script>
+<script src="checklist.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
