@@ -100,7 +100,7 @@
     if (!iso) return '';
     const d = new Date(iso + 'T12:00:00');
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(window.I18N && window.I18N.lang === 'af' ? 'af-ZA' : undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function parseBool(v) {
@@ -749,6 +749,7 @@
     const list = getFilteredPlants().sort((a, b) => a.scientificName.localeCompare(b.scientificName) || a.plantCode.localeCompare(b.plantCode));
     renderSearchHint(list.length);
     const container = $('plantGrid');
+    $('exampleNote').classList.toggle('hidden', CFG.demo || !(state.plants.length && state.plants.every((p) => String(p.id || '').startsWith('demo-'))));
 
     if (!list.length) {
       const hasAny = state.plants.length > 0;
@@ -759,7 +760,7 @@
           : statusVal === 'collection' && !$('search').value.trim() && state.plants.some((p) => p.status === 'reference')
             ? 'No plants in your collection yet. Tap <strong>＋ Add plant</strong> to record your first one.'
             : 'No plants match your current search and filters.'
-      }</div>`;
+      }</div>${!hasAny && !CFG.demo ? '<div class="empty-example"><button type="button" class="btn secondary" id="showExample">Show me an example</button></div>' : ''}`;
       return;
     }
 
@@ -791,6 +792,7 @@
   }
 
   function refreshAll() {
+    renderLicence();
     renderWelcome();
     renderLastBackup();
     populateDropdowns();
@@ -1457,6 +1459,7 @@
     return `<div class="plabel ${opts.size}">
       ${opts.qr ? window.QR.svg(p.plantCode, { quiet: 1 }) : ''}
       <div class="plabel-text">
+        ${trialLocked() ? '<span class="plabel-demo">DEMO</span>' : ''}
         <span class="plabel-code">${esc(p.plantCode)}</span>
         <span class="plabel-name">${esc(p.scientificName)}</span>
         ${extra ? `<span class="plabel-extra">${esc(extra)}</span>` : ''}
@@ -1768,6 +1771,11 @@
         incomingProducts = Array.isArray(parsed.products) ? parsed.products : [];
         if (parsed.codeSeq) state.codeSeq = Math.max(state.codeSeq, Number(parsed.codeSeq) || 0);
         if (parsed.ownerName && !state.ownerName) await saveOwner(parsed.ownerName);
+        const backupCode = (parsed.licence && parsed.licence.code) || (typeof parsed.license === 'string' ? parsed.license : '');
+        if (backupCode && trialLocked()) {
+          const lic = await verifyUnlockCode(backupCode);
+          if (lic) await applyLicence(lic);
+        }
       }
     }
 
@@ -1805,13 +1813,14 @@
     const payload = {
       format: 'stapeliads-offline-explorer',
       version: 4,
-      appVersion: '1.5',
+      appVersion: '1.6',
       ownerName: state.ownerName || '',
       exportedAt: new Date().toISOString(),
       codeSeq: state.codeSeq,
       plants: state.plants,
       treatments: state.treatments,
-      products: state.products
+      products: state.products,
+      licence: state.license ? { code: state.license.code } : null
     };
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
     const json = JSON.stringify(payload, null, 2);
@@ -1912,15 +1921,17 @@
     }));
   }
 
-  function buildPlantListDocx(groups, subtitle) {
+  function buildPlantListDocx(groups, subtitle, note = '', topNote = '') {
     const body = [
-      wPara([{ text: 'Stapeliad Collector — Plant list', bold: true, size: 36, color: '183D32' }], { spaceAfter: 60 }),
-      wPara([{ text: subtitle, size: 20, color: '68766F' }], { spaceAfter: 240 })
+      wPara([{ text: isAf() ? 'Stapeliad-versamelaar — Plantlys' : 'Stapeliad Collector — Plant list', bold: true, size: 36, color: '183D32' }], { spaceAfter: 60 }),
+      wPara([{ text: subtitle, size: 20, color: '68766F' }], { spaceAfter: topNote ? 60 : 240 })
     ];
+    if (topNote) body.push(wPara([{ text: topNote, bold: true, size: 18, color: '9A7A2A' }], { spaceAfter: 240 }));
     groups.forEach(([genus, names]) => {
       body.push(wPara([{ text: genus, bold: true, italic: true, size: 26, color: '183D32' }, { text: `  (${names.length})`, size: 20, color: '68766F' }], { spaceBefore: 200, spaceAfter: 60, keepNext: true }));
       names.forEach((n) => body.push(wPara(nameRuns(n), { spaceAfter: 20, indent: 360 })));
     });
+    if (note) body.push(wPara([{ text: note, italic: true, size: 18, color: '68766F' }], { spaceBefore: 360 }));
     const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1951,8 +1962,15 @@
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([g, set]) => [g, [...set].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))]);
     const total = groups.reduce((sum, [, names]) => sum + names.length, 0);
-    const subtitle = `${state.ownerName ? `Collection of ${state.ownerName} · ` : ''}${total} ${total === 1 ? 'species' : 'species'} in ${groups.length} ${groups.length === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`;
-    const blob = buildPlantListDocx(groups, subtitle);
+    const subtitle = isAf()
+      ? `${state.ownerName ? `Versameling van ${state.ownerName} · ` : ''}${total} ${total === 1 ? 'spesie' : 'spesies'} in ${groups.length} ${groups.length === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`
+      : `${state.ownerName ? `Collection of ${state.ownerName} · ` : ''}${total} species in ${groups.length} ${groups.length === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`;
+    const af = isAf();
+    const topNote = trialLocked()
+      ? (af ? 'DEMO-KOPIE — gemaak met die demo-weergawe van Stapeliad-versamelaar' : 'DEMO COPY — made with the demo version of Stapeliad Collector')
+      : '';
+    const note = state.license ? `${af ? 'Stapeliad-versamelaar · Gelisensieer aan' : 'Stapeliad Collector · Licensed to'} ${state.license.name}` : '';
+    const blob = buildPlantListDocx(groups, subtitle, note, topNote);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -2291,12 +2309,52 @@
     });
     $('wsNameBtn').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); openOwnerEditor(); });
     $('wsPlantBtn').addEventListener('click', () => openPlantDialog(null));
-    $('wsHomeBtn').addEventListener('click', () => $('homeHelp').classList.toggle('hidden'));
+    $('wsHomeBtn').addEventListener('click', () => {
+      if (deferredInstall) { $('installBtn').click(); return; }
+      try { localStorage.removeItem('stapeliad-install-dismissed'); } catch (_) { /* ignore */ }
+      renderInstallBar();
+      $('installBar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('installBar').classList.remove('flash'); void $('installBar').offsetWidth; $('installBar').classList.add('flash');
+    });
+    document.addEventListener('click', async (e) => {
+      if (!e.target.closest) return;
+      if (e.target.closest('#showExample')) {
+        try {
+          if (typeof window.buildExamplePlant !== 'function') {
+            await new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = 'example-plant.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+          }
+          await savePlant(normalizePlant(window.buildExamplePlant(isAf() ? 'af' : 'en')));
+          refreshAll();
+          showToast(tr('Here is an example plant. Tap it to see the full record.'));
+        } catch (_) { showToast(tr('The example could not be loaded.')); }
+      }
+      if (e.target.closest('#removeExample')) {
+        await removeSamplePlants();
+        showToast(tr('Example removed.'));
+      }
+    });
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((en) => document.body.classList.toggle('welcome-in-view', en.isIntersecting && !$('welcomeCard').classList.contains('hidden')));
+      }, { threshold: 0.05 });
+      io.observe($('welcomeCard'));
+    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstall = e;
       renderWelcome();
     });
+    $('installNowBar').addEventListener('click', () => $('installBtn').click());
+    $('installDismiss').addEventListener('click', () => {
+      try { localStorage.setItem('stapeliad-install-dismissed', '1'); } catch (_) { /* ignore */ }
+      renderInstallBar();
+    });
+    $('installChip').addEventListener('click', () => {
+      try { localStorage.removeItem('stapeliad-install-dismissed'); } catch (_) { /* ignore */ }
+      renderInstallBar();
+      $('installBar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    window.addEventListener('appinstalled', () => { deferredInstall = null; renderWelcome(); });
     $('installBtn').addEventListener('click', async () => {
       if (!deferredInstall) return;
       deferredInstall.prompt();
@@ -2807,6 +2865,7 @@
     });
     $('exportShare').addEventListener('click', exportShareList);
 
+
     $('backupNow').addEventListener('click', exportJSON);
     $('backupLater').addEventListener('click', async () => {
       $('backupBanner').classList.add('hidden');
@@ -2834,6 +2893,222 @@
     });
   }
 
+
+  // ---------- demo copy & full licence ----------
+  const LIC = CFG.licence || {};
+  const isSample = (p) => String(p.id || '').startsWith('demo-');
+  const trialLocked = () => Boolean(CFG.demoCopy) && !state.license;
+  const tr = (s) => (window.t ? window.t(s) : s);
+  const isAf = () => Boolean(window.I18N && window.I18N.lang === 'af');
+  const licPrice = () => LIC.price || 'R149';
+
+  const LICENCE_ERRORS = {
+    empty: 'Paste your unlock code first.',
+    format: "That doesn't look like an unlock code. Copy the whole code or link and try again.",
+    invalid: 'This unlock code is not valid. Check that you copied all of it, or ask for a new one.',
+    insecure: "This browser can't check codes on this connection. Open the app from its https:// web address and try again."
+  };
+
+  // Returns { name, code } for a valid code, or null. `reason` explains a failure.
+  async function verifyUnlockCode(raw) {
+    if (!window.LICENCE) return null;
+    const res = await window.LICENCE.verify(raw);
+    return res.ok ? { name: res.name, code: res.code } : null;
+  }
+
+  function renderLicence() {
+    const locked = trialLocked();
+    document.body.classList.toggle('demo-copy', locked);
+    document.querySelectorAll('.price').forEach((el) => { el.textContent = licPrice(); });
+    $('trialBar').classList.toggle('hidden', !locked);
+    $('trialBar').classList.toggle('compact', locked && state.plants.filter((p) => !isSample(p)).length < 3);
+    $('trialText').textContent = `— everything works. Remove the demo label for a once-off ${licPrice()}.`;
+    $('licenceCard').classList.toggle('hidden', !CFG.demoCopy);
+    $('licenceCard').classList.toggle('licensed', Boolean(state.license));
+    $('removeSamplesAny').classList.toggle('hidden', !state.plants.some(isSample));
+    const line = $('licenceLine');
+    if (state.license) {
+      line.innerHTML = `Licensed to <strong>${esc(state.license.name)}</strong>`;
+    } else if (CFG.demoCopy) {
+      line.innerHTML = 'Demo copy · <button type="button" class="linkbtn inline" data-open-licence>Get full licence</button>';
+      line.querySelector('[data-open-licence]').addEventListener('click', () => openUnlock());
+    } else {
+      line.textContent = '';
+    }
+    if (locked) {
+      $('licenceTitle').textContent = 'Demo copy';
+      $('licenceText').textContent = `Everything works. A once-off ${licPrice()} licence removes the demo label and shows your name as the licence holder.`;
+      $('licenceBtn').textContent = 'Get full licence';
+    } else if (state.license) {
+      $('licenceTitle').textContent = 'Full licence';
+      $('licenceText').textContent = `Licensed to ${state.license.name}. Thank you for your support.`;
+      $('licenceBtn').textContent = 'Your licence';
+    }
+  }
+
+  function renderPayment() {
+    const rows = [
+      ['Bank', LIC.bank], ['Account name', LIC.accountName], ['Account number', LIC.accountNumber],
+      ['Branch code', LIC.branchCode], ['Account type', LIC.accountType]
+    ].filter(([, v]) => v);
+    if (rows.length) {
+      rows.push(['Reference', LIC.reference || 'Your name and surname']);
+      rows.push(['Amount', licPrice()]);
+      if (LIC.swift) rows.push(['SWIFT/BIC (international)', LIC.swift]);
+    }
+    const copyable = ['Account number', 'Branch code', 'SWIFT/BIC (international)'];
+    $('payTitle').textContent = `Pay ${licPrice()} by EFT`;
+    $('payDetails').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd><span>${esc(v)}</span>${copyable.includes(k) ? ` <button type="button" class="smallbtn copybtn" data-copy-text="${esc(String(v).replace(/\s+/g, ''))}">Copy</button>` : ''}</dd>`).join('');
+    $('payDetails').classList.toggle('hidden', !rows.length);
+    $('payNotReady').classList.toggle('hidden', Boolean(rows.length));
+
+    const seller = LIC.sellerName || 'the seller';
+    const proof = String(LIC.sendProofTo || '').trim();
+    $('popNote').textContent = proof
+      ? `Send it to ${seller} (${proof}), together with the name you want on your licence.`
+      : `Send it to ${seller}, together with the name you want on your licence.`;
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(proof) ? proof : '';
+    const acts = $('proofActions');
+    if (email) {
+      const af = isAf();
+      const subject = af ? 'Stapeliad-versamelaar — bewys van betaling' : 'Stapeliad Collector — proof of payment';
+      const body = af
+        ? `Hallo ${seller},\n\nEk het ${licPrice()} per EFT betaal vir ’n Stapeliad-versamelaar-lisensie. My bewys van betaling is aangeheg.\n\nNaam op die lisensie: \n\nDankie`
+        : `Hi ${seller},\n\nI have paid ${licPrice()} by EFT for a Stapeliad Collector licence. My proof of payment is attached.\n\nName for the licence: \n\nThank you`;
+      acts.innerHTML = `<a class="btn primary" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}">✉ Send proof of payment</a> <button type="button" class="btn secondary" data-copy-text="${esc(email)}">Copy email</button>`;
+    } else {
+      acts.innerHTML = '';
+    }
+    acts.classList.toggle('hidden', !email);
+  }
+
+  function showLicensedPanel(fresh) {
+    $('unlockTitle').textContent = fresh ? 'Thank you!' : 'Your licence';
+    $('unlockDoneTitle').textContent = `Licensed to ${state.license.name}`;
+    $('unlockDoneText').textContent = fresh
+      ? 'The demo label is gone from the app, your pot labels and your plant list. Your plants are not touched. Thank you for your support!'
+      : 'This copy of Stapeliad Collector is fully licensed.';
+    $('sampleChoice').classList.toggle('hidden', !(fresh && state.plants.some(isSample)));
+    $('unlockBuy').classList.add('hidden');
+    $('unlockDone').classList.remove('hidden');
+    $('doUnlock').classList.add('hidden');
+  }
+
+  function openUnlock() {
+    $('unlockCode').value = '';
+    $('unlockStatus').textContent = '';
+    $('unlockStatus').className = 'unlock-status';
+    if (state.license) {
+      showLicensedPanel(false);
+    } else {
+      $('unlockTitle').textContent = 'Remove the demo label';
+      renderPayment();
+      $('unlockBuy').classList.remove('hidden');
+      $('unlockDone').classList.add('hidden');
+      $('doUnlock').classList.remove('hidden');
+    }
+    if (!$('unlockDialog').open) $('unlockDialog').showModal();
+  }
+
+  async function applyLicence(lic) {
+    state.license = { name: lic.name, code: lic.code, at: new Date().toISOString() };
+    await saveMeta('license', state.license);
+    if (!state.ownerName && lic.name) await saveOwner(lic.name);
+    refreshAll();
+  }
+
+  // Checks a pasted code or link. Returns true when unlocked.
+  async function tryUnlock(input) {
+    const status = $('unlockStatus');
+    const res = window.LICENCE ? await window.LICENCE.verify(input) : { ok: false, reason: 'insecure' };
+    if (!res.ok) {
+      status.className = 'unlock-status err';
+      status.textContent = LICENCE_ERRORS[res.reason] || LICENCE_ERRORS.invalid;
+      return false;
+    }
+    await applyLicence(res);
+    status.textContent = '';
+    showLicensedPanel(true);
+    return true;
+  }
+
+  async function doUnlock() {
+    $('unlockStatus').className = 'unlock-status';
+    $('unlockStatus').textContent = '';
+    await tryUnlock($('unlockCode').value);
+  }
+
+  async function removeSamplePlants() {
+    const keepPlants = state.plants.filter((p) => !isSample(p));
+    const removed = state.plants.length - keepPlants.length;
+    state.plants = keepPlants;
+    state.treatments = state.treatments.filter((t) => !String(t.id).startsWith('demo-'));
+    state.products = state.products.filter((p) => !String(p.id).startsWith('demo-'));
+    await dbReplaceAll('plants', state.plants);
+    await dbReplaceAll('treatments', state.treatments);
+    await saveMeta('products', state.products);
+    refreshAll();
+    return removed;
+  }
+
+  // Tap-to-unlock link: https://your-site/#unlock=STP1.…  (works on first open and while the app is open)
+  async function unlockFromLink() {
+    const m = (location.hash || '').match(/unlock=([^&]+)/) || (location.search || '').match(/[?&]unlock=([^&]+)/);
+    if (!m) return;
+    const raw = decodeURIComponent(m[1]);
+    try { history.replaceState(null, '', location.pathname); } catch (_) { /* ignore */ }
+    if (!CFG.demoCopy) return;
+    if (state.license) {
+      const again = await verifyUnlockCode(raw);
+      if (again && again.name === state.license.name) { openUnlock(); return; }
+    }
+    openUnlock();
+    $('unlockCode').value = raw;
+    await tryUnlock(raw);
+  }
+
+  function openTerms() {
+    const contact = CFG.contactEmail || LIC.sendProofTo || '';
+    $('termsContact').textContent = contact ? `Questions about these terms? Contact ${contact}` : '';
+    $('termsContact').classList.toggle('hidden', !contact);
+    $('termsDialog').showModal();
+  }
+
+  async function copyText(btn) {
+    const text = btn.dataset.copyText;
+    try { await navigator.clipboard.writeText(text); } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (__) { /* ignore */ }
+      ta.remove();
+    }
+    const old = btn.textContent;
+    btn.textContent = tr('Copied ✓');
+    setTimeout(() => { btn.textContent = old; }, 1400);
+  }
+
+  function wireLicence() {
+    document.querySelectorAll('[data-open-licence]').forEach((b) => b.addEventListener('click', () => openUnlock()));
+    ['closeUnlock', 'cancelUnlock'].forEach((id) => $(id).addEventListener('click', () => $('unlockDialog').close()));
+    $('doUnlock').addEventListener('click', doUnlock);
+    $('unlockCode').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doUnlock(); } });
+    $('unlockDialog').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-copy-text]');
+      if (b) copyText(b);
+    });
+    $('removeSamples').addEventListener('click', async () => {
+      const n = await removeSamplePlants();
+      $('unlockDialog').close();
+      showToast(`Removed ${n} sample plants. Your own plants are kept.`);
+    });
+    $('keepSamples').addEventListener('click', () => $('unlockDialog').close());
+    $('removeSamplesAny').addEventListener('click', async () => {
+      const n = await removeSamplePlants();
+      showToast(`Removed ${n} sample plants. Your own plants are kept.`);
+    });
+    window.addEventListener('hashchange', unlockFromLink);
+  }
+
   // ---------- simple / advanced mode ----------
   function applyMode() {
     document.body.classList.toggle('simple', !state.advanced);
@@ -2849,6 +3124,25 @@
   // ---------- first-visit welcome ----------
   let deferredInstall = null;
   const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const UA = navigator.userAgent || '';
+  const isInApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram/i.test(UA);
+  const isIOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(UA);
+  const isMac = /Macintosh/.test(UA) && !isIOS;
+  function renderInstallBar() {
+    const bar = $('installBar');
+    if (!bar) return;
+    let dismissed = false;
+    try { dismissed = localStorage.getItem('stapeliad-install-dismissed') === '1'; } catch (_) { /* ignore */ }
+    const show = !isStandalone() && (isInApp || !dismissed);
+    bar.classList.toggle('hidden', !show);
+    $('installChip').classList.toggle('hidden', show || isStandalone());
+    if (!show) return;
+    const mode = isInApp ? 'inapp' : deferredInstall ? 'prompt' : isIOS ? 'ios' : isAndroid ? 'android' : isMac ? 'mac' : 'pc';
+    bar.querySelectorAll('[data-inst]').forEach((el) => el.classList.toggle('hidden', el.dataset.inst !== mode));
+    $('installNowBar').classList.toggle('hidden', mode !== 'prompt');
+    $('installDismiss').classList.toggle('hidden', isInApp);
+  }
 
   function renderWelcome() {
     const card = $('welcomeCard');
@@ -2856,7 +3150,7 @@
     card.classList.remove('hidden');
     const steps = [
       ['wsName', Boolean(state.ownerName)],
-      ['wsPlant', state.plants.some(isPot)],
+      ['wsPlant', state.plants.some((p) => isPot(p) && !String(p.id).startsWith('demo-'))],
       ['wsHome', isStandalone()]
     ];
     steps.forEach(([id, done], i) => {
@@ -2864,6 +3158,7 @@
       $(id).querySelector('.ws-tick').textContent = done ? '✓' : String(i + 1);
     });
     $('installBtn').classList.toggle('hidden', !deferredInstall);
+    renderInstallBar();
   }
 
   // ---------- backup ----------
@@ -2873,9 +3168,10 @@
     const last = await loadMeta('lastBackupAt', 0);
     const el = $('lastBackupText');
     el.classList.remove('ok', 'warn');
+    const hasOwn = state.plants.some((p) => isPot(p) && !String(p.id).startsWith('demo-'));
     if (!last) {
-      el.textContent = state.plants.some(isPot) ? '⚠ No backup made yet.' : 'No backup made yet.';
-      if (state.plants.some(isPot)) el.classList.add('warn');
+      el.textContent = hasOwn ? '⚠ No backup made yet.' : 'No backup made yet.';
+      if (hasOwn) el.classList.add('warn');
       return;
     }
     const d = daysSince(last);
@@ -2964,21 +3260,22 @@
 
   function updateConnectionStatus() {
     const online = navigator.onLine;
-    $('connection').textContent = online ? 'Online · Offline cache ready' : 'Offline mode · Local storage active';
+    $('connection').textContent = online ? '' : 'Offline';
     $('connDot').classList.toggle('offline', !online);
+    document.querySelector('.topbar .status').classList.toggle('is-online', online);
   }
 
   async function checkBackupReminder() {
     if (CFG.demo) return;
-    if (!state.plants.some(isPot)) return;
+    if (!state.plants.some((p) => isPot(p) && !String(p.id).startsWith('demo-'))) return;
     const lastBackup = await loadMeta('lastBackupAt', 0);
     const snoozed = await loadMeta('backupSnoozedAt', 0);
     const ms = (CFG.backupReminderDays || 14) * 86400000;
     const now = Date.now();
     if ((!lastBackup || now - lastBackup > ms) && (!snoozed || now - snoozed > 3 * 86400000)) {
       $('backupText').textContent = lastBackup
-        ? `It has been over ${CFG.backupReminderDays || 14} days since your last JSON backup.`
-        : 'You have plants in your collection with no JSON backup exported yet.';
+        ? `It has been over ${CFG.backupReminderDays || 14} days since your last backup.`
+        : 'You haven’t made a backup of your plants yet. Tap Back up now to keep a copy safe.';
       $('backupBanner').classList.remove('hidden');
     }
   }
@@ -3002,7 +3299,9 @@
           }
         });
       });
-      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload());
+      // Reload only when an existing version is replaced, not on the very first visit.
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) window.location.reload(); });
     } catch (_) {
       // Service worker registration is optional on local file contexts
     }
@@ -3022,7 +3321,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.5';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();
@@ -3075,17 +3374,37 @@
     }
 
     wireEvents();
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-open-terms]')) openTerms(); });
+    ['closeTerms', 'closeTerms2'].forEach((id) => $(id).addEventListener('click', () => $('termsDialog').close()));
+    if (CFG.demoCopy) {
+      const saved = await loadMeta('license', null);
+      const savedCode = typeof saved === 'string' ? saved : saved && saved.code;
+      if (savedCode) {
+        const lic = await verifyUnlockCode(savedCode);
+        if (lic) state.license = { name: lic.name, code: lic.code, at: (saved && saved.at) || '' };
+      }
+      wireLicence();
+    }
     if (CFG.demo) {
       $('demoBar').classList.remove('hidden');
       $('demoReset').addEventListener('click', async () => {
         await loadDemo();
         showToast('Demo collection reset to the original sample data.');
       });
-      if (!state.plants.length) await loadDemo();
+      if (!state.plants.length) {
+        await loadDemo();
+      } else if (typeof window.buildDemoData === 'function') {
+        // Remove sample plants that were taken out of newer demo versions (e.g. Huernia guttata).
+        const current = new Set(window.buildDemoData().plants.map((p) => p.id));
+        const outdated = state.plants.filter((p) => String(p.id).startsWith('demo-') && !current.has(p.id));
+        for (const p of outdated) await dbDelete('plants', p.id);
+        if (outdated.length) state.plants = state.plants.filter((p) => !outdated.includes(p));
+      }
     }
     await requestPersistentStorage();
     refreshAll();
     renderLastBackup();
+    if (CFG.demoCopy) await unlockFromLink();
     if (state.memoryOnly) showNotice('This browser is not allowing the app to store data, so changes last only until the page is closed.', true);
     await checkBackupReminder();
     if (!state.plants.length && !migrateDismissed && await legacyDbAvailable()) {
@@ -3096,3 +3415,14 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })();
+
+// ---------- collapsible resources ----------
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('#resourcesToggle');
+  if (!btn) return;
+  const panel = document.getElementById('resourcesPanel');
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', String(open));
+  panel.hidden = !open;
+  if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});

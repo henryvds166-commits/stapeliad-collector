@@ -1,6 +1,27 @@
-# Stapeliad Collector — Version 1.5
+# Stapeliad Collector — Version 1.6
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6 — English & Afrikaans, demo copy and paid licence (R149)
+- **English and Afrikaans.** A language switch at the top translates the whole app, including pop-ups, messages, the growing guide, Terms, the Word plant list and the cover image (Afrikaans title panel). Plant names and your own notes are never changed.
+- **The app is a fully working demo copy.** A slim yellow bar says "DEMO COPY — everything works. Remove the demo label for a once-off R149", with a **Get full licence** button. Printed pot labels carry a small "DEMO" mark and the Word plant list says at the top that it was made with the demo version. The footer shows "Demo copy · Get full licence". No sample plants are added to a buyer's collection.
+- **Get full licence** shows three steps: pay R149 by EFT (Absa details with Copy buttons for account number, branch code and SWIFT), send proof of payment with the name for the licence (a **✉ Send proof of payment** button opens the e-mail app with the message ready, in English or Afrikaans), then tap the unlock link or paste the code.
+- **After unlocking** the demo label and marks disappear and "Licensed to <name>" shows in the footer and on the Word plant list. Reopening the licence screen shows "Your licence" and how to use it on another phone or PC. Plants are not touched.
+- **Short unlock codes** (`STP1.…`, about 100 characters) that cannot be faked: each is digitally signed with a private key that only the seller holds in the separate code maker. A code with the name changed is rejected. The app can accept more than one key, so a lost or leaked code maker can be retired in a future version.
+- **Unlock links** work when the app is first opened from the link and when it is already open. Clear messages for an empty, incomplete or invalid code, or a non-https address.
+- **The licence is saved in backups**, so restoring on a new phone or PC keeps it.
+- **Terms & conditions** (English and Afrikaans): ownership, paid licence, data and privacy, backups, plant information, pesticides, permits/CITES, no warranty, limitation of liability, governing law.
+- **Resources:** Stapeliads.net, Peter V. Bruyns' *Stapeliads of Southern Africa and Madagascar* and John Pilbeam's *Stapeliads (Refreshed)*, with where-to-buy links.
+- Fixed: the app no longer reloads itself once on the very first visit.
+
+### Payment details
+The `licence` section in `config.js` holds the EFT details shown to buyers (Absa cheque account of Henry van der Schyff, SWIFT/BIC for international transfers) and `sendProofTo` (henry.desto@gmail.com). Edit them there if they change. If the bank or account number is left empty, the licence screen says payment details are not set up yet.
+
+The app must be opened from an `https://` address for unlocking to work (normal web hosting provides this).
+
+---
+
+# Version 1.5 notes
 
 Made for collectors of all levels: simple by default, with advanced tools one switch away.
 

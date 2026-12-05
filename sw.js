@@ -1,20 +1,24 @@
-const CACHE_NAME = 'stapeliad-collector-v1.5.0';
+const CACHE_NAME = 'stapeliad-collector-v1.6.6';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './config.js',
+  './i18n.js',
+  './licence.js',
   './app.js',
   './qr.js',
   './checklist.js',
   './manifest.webmanifest',
   './research-cover.jpg',
+  './cover-af.jpg',
   './favicon-64.png',
   './brand-icon.jpg',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
-  './sample-import.json'
+  './sample-import.json',
+  './example-plant.js'
 ];
 
 self.addEventListener('install', (event) => {

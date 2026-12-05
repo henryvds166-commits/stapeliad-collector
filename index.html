@@ -30,13 +30,39 @@
       <p id="brandTag"></p>
     </div>
   </div>
+  <div class="seg lang-switch" role="group" aria-label="Language / Taal"><button type="button" data-lang="en" lang="en">English</button><button type="button" data-lang="af" lang="af">Afrikaans</button></div>
   <div class="status"><span class="dot" id="connDot"></span><span id="connection">Checking connection…</span></div>
 </header>
 
 <main>
+  <section class="hero hero-cover" id="heroCover" aria-label="Stapeliad Collector cover">
+    <img src="research-cover.jpg" data-src-af="cover-af.jpg" alt="Stapeliad Collector — illustrative cover artwork of stapeliad flowers (not a scientific photograph)">
+    <p class="hero-tagline" data-i18n="heroTag">Keep a record of your stapeliads on your phone: <strong>photos, flowering, labels and backups</strong>. Free to try.</p>
+    <button type="button" id="toggleHero" class="cover-toggle" aria-expanded="true">Hide cover</button>
+  </section>
   <div id="updateBar" class="notice hidden">A new version is available. <button id="updateNow" class="smallbtn">Reload to update</button></div>
-  <div id="demoBar" class="notice demo-bar hidden"><span><strong>DEMO VERSION</strong> — this is a sample collection. Try anything: add plants, take photos, log flowering, print labels. Nothing here affects a real collection.</span> <button id="demoReset" class="smallbtn">Reset demo</button></div>
-  <div id="migrateBar" class="notice hidden"><span>Found plant records from an earlier version (v1.1 / v1.2) on this device.</span> <button id="migrateNow" class="smallbtn">Copy my data into v1.5</button> <button id="migrateDismiss" class="smallbtn">Not now</button></div>
+  <div id="installBar" class="notice install-bar hidden">
+    <svg class="inst-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e6c98e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 7v7M9 11l3 3 3-3M10 19h4"></path></svg>
+    <div class="inst-text">
+      <span data-inst="inapp" data-i18n="instInApp"><strong>You are inside Facebook.</strong> To put the app on your phone, tap <b>⋮</b> or <b>⋯</b> at the top and choose <b>Open in Chrome</b> (iPhone: <b>Open in browser</b>).</span>
+      <span data-inst="prompt" data-i18n="instPrompt"><strong>Put Stapeliad Collector on your phone</strong> so it opens like a normal app, even without internet.</span>
+      <span data-inst="android" data-i18n="instAndroid"><strong>Put the app on your phone:</strong> tap <b>⋮</b> at the top right, then <b>Add to Home screen</b>, then <b>Add</b>.</span>
+      <span data-inst="ios" data-i18n="instIos"><strong>Put the app on your iPhone:</strong> tap the Share button <b>⬆</b> at the bottom, then <b>Add to Home Screen</b>, then <b>Add</b>.</span>
+      <span data-inst="pc" data-i18n="instPc"><strong>Put the app on this laptop or PC:</strong> click the small install icon at the right end of the address bar, then <b>Install</b>. No icon? <b>Chrome:</b> ⋮ → <b>Cast, save and share</b> → <b>Install page as app</b>. <b>Edge:</b> ⋯ → <b>Apps</b> → <b>Install this site as an app</b>.</span>
+      <span data-inst="mac" data-i18n="instMac"><strong>Put the app on this Mac:</strong> in Safari, open the <b>File</b> menu at the top and choose <b>Add to Dock</b>. In Chrome, click the install icon at the right end of the address bar, then <b>Install</b>.</span>
+    </div>
+    <div class="inst-actions">
+      <button type="button" id="installNowBar" class="btn install-go hidden">Install app</button>
+      <button type="button" id="installDismiss" class="smallbtn">Not now</button>
+    </div>
+  </div>
+  <button type="button" id="installChip" class="install-chip hidden"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 7v7M9 11l3 3 3-3"></path></svg><span>Put the app on my phone or computer</span></button>
+  <div id="demoBar" class="notice demo-bar hidden"><span data-i18n="demo"><strong>DEMO VERSION</strong> — this is a sample collection. Try anything: add plants, take photos, log flowering, print labels. Nothing here affects a real collection.</span> <button id="demoReset" class="smallbtn">Reset demo</button></div>
+  <div id="trialBar" class="notice trial-bar hidden">
+    <span><strong>DEMO COPY</strong> <span id="trialText"></span></span>
+    <button type="button" id="trialUnlockBtn" class="btn primary" data-open-licence>Get full licence</button>
+  </div>
+  <div id="migrateBar" class="notice hidden"><span>Found plant records from an earlier version (v1.1 / v1.2) on this device.</span> <button id="migrateNow" class="smallbtn">Copy my data into v1.6</button> <button id="migrateDismiss" class="smallbtn">Not now</button></div>
   <div id="backupBanner" class="notice hidden"><span id="backupText"></span> <button id="backupNow" class="smallbtn">Back up now</button> <button id="backupLater" class="smallbtn">Later</button></div>
 
   <section id="welcomeCard" class="welcome hidden" aria-label="Getting started">
@@ -47,19 +73,16 @@
     <ol class="welcome-steps">
       <li id="wsName"><span class="ws-tick">1</span><div><strong>Add your name</strong><small>It shows at the top as “Collection of …”.</small></div><button type="button" class="btn secondary" id="wsNameBtn">Add name</button></li>
       <li id="wsPlant"><span class="ws-tick">2</span><div><strong>Add your first plant</strong><small>Choose the genus and species from the list, then take a photo.</small></div><button type="button" class="btn primary" id="wsPlantBtn">＋ Add plant</button></li>
-      <li id="wsHome"><span class="ws-tick">3</span><div><strong>Add the app to your Home Screen</strong><small>It then opens like a normal app, and your phone keeps your records safe.</small></div><button type="button" class="btn secondary" id="wsHomeBtn">How?</button></li>
+      <li id="wsHome"><span class="ws-tick">3</span><div><strong>Add the app to your Home Screen</strong><small>It then opens like a normal app, and your phone keeps your records safe.</small></div><button type="button" class="btn secondary" id="wsHomeBtn">Show me</button></li>
     </ol>
+    <p class="welcome-terms" data-i18n="welcomeTerms">By using the app you agree to the <button type="button" class="linkbtn inline" data-open-terms>terms &amp; conditions</button>.</p>
     <div id="homeHelp" class="home-help hidden">
-      <p><strong>iPhone (Safari):</strong> tap the Share button <span aria-hidden="true">⎋</span> at the bottom, then <em>Add to Home Screen</em>.</p>
-      <p><strong>Android (Chrome):</strong> tap the ⋮ menu at the top right, then <em>Add to Home screen</em> or <em>Install app</em>.</p>
+      <p data-i18n="homeIphone"><strong>iPhone (Safari):</strong> tap the Share button <span aria-hidden="true">⎋</span> at the bottom, then <em>Add to Home Screen</em>.</p>
+      <p data-i18n="homeAndroid"><strong>Android (Chrome):</strong> tap the ⋮ menu at the top right, then <em>Add to Home screen</em> or <em>Install app</em>.</p>
       <button type="button" id="installBtn" class="btn primary hidden">Install app now</button>
     </div>
   </section>
 
-  <section class="hero hero-cover" id="heroCover" aria-label="Stapeliad Collector cover">
-    <img src="research-cover.jpg" alt="Stapeliad Collector — illustrative cover artwork of stapeliad flowers (not a scientific photograph)">
-    <button type="button" id="toggleHero" class="cover-toggle" aria-expanded="true">Hide cover</button>
-  </section>
 
   <section class="toolbar" aria-label="Search and filters">
     <label class="searchbox"><span>⌕</span><input id="search" type="search" placeholder="Search your plants" autocomplete="off" spellcheck="false"></label>
@@ -139,14 +162,14 @@
       <span class="guide-badge">Tap to read / collapse</span>
     </summary>
     <section class="about">
-      <p class="about-intro">There is no one perfect growing medium, but the basis of any mix is <strong>drainage</strong>. Stapeliads dislike prolonged wet roots—over-watering, rather than fungus alone, is the usual trigger for root rot. Adapt your mineral grit ratio to your climate, pot type (terracotta vs. plastic), and whether the taxon is a summer or winter grower.</p>
+      <p class="about-intro" data-i18n="guideIntro">There is no one perfect growing medium, but the basis of any mix is <strong>drainage</strong>. Stapeliads dislike prolonged wet roots—over-watering, rather than fungus alone, is the usual trigger for root rot. Adapt your mineral grit ratio to your climate, pot type (terracotta vs. plastic), and whether the taxon is a summer or winter grower.</p>
       <div class="about-facts">
         <div><strong>Drainage</strong><span>comes first</span></div>
         <div><strong>7–10 days</strong><span>in warm summer growth; mist/dry in dormancy</span></div>
         <div><strong>70–90% grit</strong><span>recommended for arid/winter-growing genera</span></div>
         <div><strong>Slightly acid</strong><span>pH preferred by most species</span></div>
       </div>
-      <div class="mix-warning">
+      <div class="mix-warning" data-i18n="guideWarn">
         <strong>Collector note on mineral vs. organic balance:</strong> The traditional 10-part recipe below has high organic/water-retaining content (vermiculite, perlite, peat, sawdust, compost) and suits fast-drying clay pots in hot, arid regions (e.g., Karoo / Western Cape summer). For humid greenhouses, plastic pots, or rot-prone genera (<em>Pseudolithos</em>, <em>Hoodia</em>, <em>Larryleachia</em>, <em>Richtersveldia</em>, <em>Quaqua</em>, <em>Pectinaria</em>), reduce organics to 10–30% and bulk up with coarse pumice, granite, or crushed sandstone.
       </div>
       <div class="about-grid">
@@ -176,6 +199,7 @@
   </section>
 
   <div id="notice" class="notice hidden"></div>
+  <div id="exampleNote" class="notice example-note hidden"><span>This is an example plant to show what a record looks like.</span> <button type="button" id="removeExample" class="smallbtn">Remove example</button></div>
   <section id="plantGrid" class="plant-groups" aria-live="polite"></section>
 
   <section class="sectionhead toolshead"><div><p class="eyebrow">KEEP YOUR RECORDS SAFE</p><h2>Backup &amp; sharing</h2></div></section>
@@ -184,7 +208,7 @@
       <div class="manage-icon">💾</div>
       <div>
         <h3>Backup &amp; restore</h3>
-        <p>Your plants are saved <strong>only on this device</strong> — nothing is stored online. Make a backup regularly and keep a copy on your PC.</p>
+        <p data-i18n="backupIntro">Your plants are saved <strong>only on this device</strong> — nothing is stored online. Make a backup regularly and keep a copy on your PC.</p>
         <p class="last-backup" id="lastBackupText">No backup made yet.</p>
         <div class="btn-row">
           <button type="button" id="exportData" class="btn primary">💾 Back up now</button>
@@ -193,9 +217,9 @@
         <details class="backup-help">
           <summary>How do I get my backup onto my PC?</summary>
           <ol>
-            <li>Tap <strong>Back up now</strong>. On most phones a share menu opens: choose <em>Email</em>, <em>WhatsApp</em>, <em>Google Drive</em> or <em>OneDrive</em> and send it to yourself. If no menu opens, the file is saved in your phone’s <em>Downloads</em>.</li>
-            <li>On your PC, save the file (it is called <code>stapeliad-collector-backup-…json</code>) in a folder such as <em>Documents › Stapeliad backups</em>. Keep the latest few.</li>
-            <li>To restore on a new phone or on your PC, open the app, tap <strong>Restore from a backup</strong> and choose the file. Restoring adds and updates plants; it never deletes anything.</li>
+            <li data-i18n="backupStep1">Tap <strong>Back up now</strong>. On most phones a share menu opens: choose <em>Email</em>, <em>WhatsApp</em>, <em>Google Drive</em> or <em>OneDrive</em> and send it to yourself. If no menu opens, the file is saved in your phone’s <em>Downloads</em>.</li>
+            <li data-i18n="backupStep2">On your PC, save the file (it is called <code>stapeliad-collector-backup-…json</code>) in a folder such as <em>Documents › Stapeliad backups</em>. Keep the latest few.</li>
+            <li data-i18n="backupStep3">To restore on a new phone or on your PC, open the app, tap <strong>Restore from a backup</strong> and choose the file. Restoring adds and updates plants; it never deletes anything.</li>
           </ol>
         </details>
         <button type="button" id="exportCsv" class="linkbtn">Download a plant table for Excel (.csv)</button>
@@ -206,16 +230,65 @@
       <div class="manage-icon">📄</div>
       <div>
         <h3>Share a plant list</h3>
-        <p>A Word document with <strong>only genus and species names</strong>, grouped by genus — for other collectors or trading lists. No plant codes, localities, notes, permits or photos are included.</p>
+        <p data-i18n="shareIntro">A Word document with <strong>only genus and species names</strong>, grouped by genus — for other collectors or trading lists. No plant codes, localities, notes, permits or photos are included.</p>
         <label class="checkbox-row"><input type="checkbox" id="shareCollectionOnly" checked> Only plants in my collection (skip wishlist and losses)</label>
         <button type="button" id="exportShare" class="btn secondary">Export plant list (Word)</button>
+      </div>
+    </article>
+    <article class="manage-card resource-card">
+      <div class="manage-icon">📚</div>
+      <div>
+        <h3>Resources</h3>
+        <p>Websites and books for stapeliad collectors.</p>
+        <button type="button" id="resourcesToggle" class="btn secondary resources-toggle" aria-expanded="false" aria-controls="resourcesPanel"><span class="when-closed">Show resources</span><span class="when-open">Hide resources</span><span class="chev" aria-hidden="true">▾</span></button>
+        <div id="resourcesPanel" class="resources-panel" hidden>
+          <ul class="resource-list">
+            <li>
+              <details class="resource-item">
+                <summary><span class="res-title"><strong>Stapeliads.net</strong></span><span class="res-tag">Website</span></summary>
+                <div class="resource-body">
+                  <span data-i18n="resNet"><em>Stapeliads: Floral Wonders of Creation</em>. A volunteer-run site for stapeliad growers with a forum, a searchable SI database, documents such as Darrel Plowes’s taxonomic checklist, and articles.</span>
+                  <a class="res-open" href="https://www.stapeliads.net/serv/core.s3" target="_blank" rel="noopener"><span>Open website</span> ↗</a>
+                </div>
+              </details>
+            </li>
+            <li>
+              <details class="resource-item">
+                <summary><span class="res-title"><strong><em>Stapeliads of Southern Africa and Madagascar</em></strong></span><span class="res-tag">Book</span></summary>
+                <div class="resource-body">
+                  <span data-i18n="resBruyns">Peter V. Bruyns’ two-volume monograph (Umdaus Press, 2005). Out of print; look for second-hand copies.</span>
+                  <a class="res-open" href="https://www.google.com/search?kgmid=%2Fm%2F0c3s5sd&amp;q=stapeliads+books+stapeliads+of+southern+africa+and+madagascar" target="_blank" rel="noopener"><span>More about this book</span> ↗</a>
+                  <span class="buy-links"><span>Where to buy:</span>
+                    <a href="https://antiquarianauctions.com/lots/stapeliads-of-southern-africa-and-madagascar" target="_blank" rel="noopener">Antiquarian Auctions (South Africa) ↗</a>
+                    <a href="https://nhbs.com/product/153440" target="_blank" rel="noopener">NHBS (UK) ↗</a>
+                  </span>
+                </div>
+              </details>
+            </li>
+            <li>
+              <details class="resource-item">
+                <summary><span class="res-title"><strong><em>Stapeliads (Refreshed)</em></strong></span><span class="res-tag">Book</span></summary>
+                <div class="resource-body">
+                  <span data-i18n="resPilbeam">by John Pilbeam: a gallery of 714 photos covering all 59 genera.</span>
+                  <a class="res-open" href="https://www.google.com/search?kgmid=%2Fg%2F12bmf__t2&amp;q=stapeliads+books+stapeliads+%28refreshed%29" target="_blank" rel="noopener"><span>More about this book</span> ↗</a>
+                  <span class="buy-links"><span>Where to buy:</span>
+                    <a href="https://www.nhbs.com/en/stapeliads-refreshed-book" target="_blank" rel="noopener">NHBS (UK) ↗</a>
+                    <a href="https://www.uhlig-kakteen.de/en/go/product/44512883" target="_blank" rel="noopener">Uhlig Kakteen (Germany) ↗</a>
+                    <a href="https://agendabookshop.com/collections/gardening-plants/products/stapeliad-refreshed-a-gallery-of-714-pictures-of-all-59-genera-of-this-popular-group-of-succulent-plants" target="_blank" rel="noopener">Agenda Bookshop ↗</a>
+                  </span>
+                </div>
+              </details>
+            </li>
+          </ul>
+          <span class="storage-label">Links open outside websites (needs internet). Availability and prices change.</span>
+        </div>
       </div>
     </article>
     <article class="manage-card adv">
       <div class="manage-icon">▦</div>
       <div>
         <h3>Plant ID codes &amp; labels</h3>
-        <p>Every pot in your collection gets a permanent code such as <code>STA-GIG-0012</code>, built from the genus and species name plus a unique number. Print labels with the code, name and a QR code, then scan the label to open that plant.</p>
+        <p data-i18n="codesIntro">Every pot in your collection gets a permanent code such as <code>STA-GIG-0012</code>, built from the genus and species name plus a unique number. Print labels with the code, name and a QR code, then scan the label to open that plant.</p>
         <div class="btn-row">
           <button type="button" id="assignCodes" class="btn secondary">Assign missing codes</button>
           <button type="button" id="openLabels" class="btn secondary">🏷 Print labels…</button>
@@ -247,10 +320,18 @@
       <div class="manage-icon">✦</div>
       <div>
         <h3>Taxonomy cleanup</h3>
-        <p>Fix known typos, collapse double spaces, link known synonyms in <em>Accepted name</em>, and merge empty duplicate stubs. Undo is available.</p>
+        <p data-i18n="taxIntro">Fix known typos, collapse double spaces, link known synonyms in <em>Accepted name</em>, and merge empty duplicate stubs. Undo is available.</p>
         <button type="button" id="cleanupTaxonomy" class="btn secondary">Check &amp; clean taxonomy</button>
       </div>
     </article>
+  </section>
+
+  <section class="settings-card licence-card" id="licenceCard" aria-label="Licence">
+    <div class="licence-row">
+      <span><strong id="licenceTitle">Trial version</strong><small id="licenceText"></small></span>
+      <button type="button" id="licenceBtn" class="btn secondary" data-open-licence>Get full licence</button>
+      <button type="button" id="removeSamplesAny" class="btn secondary hidden">Remove sample plants</button>
+    </div>
   </section>
 
   <section class="settings-card" aria-label="Settings">
@@ -261,7 +342,8 @@
     </label>
   </section>
 
-  <footer><span id="footerName"></span><span id="footerNote"></span></footer>
+  <footer><span id="footerName"></span><span id="footerNote"></span><button type="button" class="linkbtn inline" data-open-terms>Terms &amp; conditions</button></footer>
+  <p class="copyright licence-line" id="licenceLine"></p>
   <p class="copyright">© 2026 Henry van der Schyff. All rights reserved.</p>
 </main>
 
@@ -465,7 +547,7 @@
           </label>
           <label>Type<select id="tType"><option>Pest</option><option>Fungus</option><option>Preventative</option></select></label>
           <label>Pest / issue<input id="tIssue" placeholder="e.g. Root mealybug, black rot"></label>
-          <label>Product used<input id="tProduct" list="myProductsList" placeholder="Type the product you use" autocomplete="off"><datalist id="myProductsList"></datalist><small>New products are saved to <em>My products</em> and suggested next time.</small></label>
+          <label>Product used<input id="tProduct" list="myProductsList" placeholder="Type the product you use" autocomplete="off"><datalist id="myProductsList"></datalist><small data-i18n="prodSaved">New products are saved to <em>My products</em> and suggested next time.</small></label>
           <label>Date treated<input id="tDate" type="date"></label>
           <label>Repeat every
             <select id="tInterval">
@@ -491,7 +573,7 @@
           <button type="button" id="cancelTreatEdit" class="btn secondary hidden">Cancel edit</button>
           <button type="button" id="saveTreat" class="btn primary">＋ Add treatment</button>
         </div>
-        <small class="treatnote">Treatments save immediately. With <em>Repeat every</em>, pressing <em>Mark done</em> logs the application and schedules the next one. Always follow the product label.</small>
+        <small class="treatnote" data-i18n="treatNote">Treatments save immediately. With <em>Repeat every</em>, pressing <em>Mark done</em> logs the application and schedules the next one. Always follow the product label.</small>
       </div>
     </div>
   </div>
@@ -531,6 +613,110 @@
 </dialog>
 <input type="file" id="captureInput" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="eventPhotoInput" accept="image/*" multiple class="hidden">
+
+<!-- ============ UNLOCK ============ -->
+<dialog id="unlockDialog" class="unlock-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">FULL LICENCE</p><h2 id="unlockTitle">Remove the demo label</h2></div>
+    <button type="button" class="close" id="closeUnlock" aria-label="Close">×</button>
+  </div>
+  <div class="unlock-body hidden" id="unlockDone">
+    <div class="unlock-success">✓</div>
+    <h3 id="unlockDoneTitle"></h3>
+    <p id="unlockDoneText"></p>
+    <p>To use your licence on another phone or PC, open your unlock link on that device, or paste the same unlock code there.</p>
+    <div id="sampleChoice" class="hidden">
+      <p>The sample plants are still here. Remove them now? Your own plants are not touched.</p>
+      <div class="btn-row">
+        <button type="button" id="removeSamples" class="btn primary">Remove sample plants</button>
+        <button type="button" id="keepSamples" class="btn secondary">Keep them for now</button>
+      </div>
+    </div>
+  </div>
+  <div class="unlock-body" id="unlockBuy">
+    <div class="price-tag"><strong class="price"></strong><span>once-off · no subscription</span></div>
+    <ul class="unlock-list">
+      <li>Removes the demo label from the app, your printed pot labels and the Word plant list.</li>
+      <li>Shows “Licensed to” with your name in the app and on your plant list.</li>
+      <li>Use it on your own phone, tablet and PC.</li>
+      <li>Your plants are not touched: everything you recorded stays.</li>
+    </ul>
+    <ol class="unlock-steps">
+      <li>
+        <strong id="payTitle"></strong>
+        <dl id="payDetails" class="licence-bank"></dl>
+        <p id="payNotReady" class="not-ready hidden">Payment details are not set up yet. Ask the person who shared the app with you how to pay.</p>
+      </li>
+      <li>
+        <strong>Send your proof of payment</strong>
+        <small id="popNote"></small>
+        <div id="proofActions" class="btn-row hidden"></div>
+      </li>
+      <li>
+        <strong>You will receive an unlock link and code.</strong>
+        <small>Tap the link on this device, or paste the code below. It is fine if the code is split over several lines.</small>
+        <textarea id="unlockCode" rows="3" placeholder="Paste your unlock code or link here" autocomplete="off" spellcheck="false"></textarea>
+        <p id="unlockStatus" class="unlock-status" role="status"></p>
+      </li>
+    </ol>
+    <p class="terms-note" data-i18n="termsNote">By buying a licence you agree to the <button type="button" class="linkbtn inline" data-open-terms>terms &amp; conditions</button>.</p>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="cancelUnlock" class="btn secondary">Close</button>
+    <button type="button" id="doUnlock" class="btn primary">Unlock</button>
+  </div>
+</dialog>
+
+<!-- ============ TERMS & CONDITIONS ============ -->
+<dialog id="termsDialog" class="wide-dialog terms-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">THE SMALL PRINT</p><h2>Terms &amp; conditions</h2></div>
+    <button type="button" class="close" id="closeTerms" aria-label="Close">×</button>
+  </div>
+  <div class="terms-body">
+    <div data-i18n="terms">
+      <p class="terms-date">Effective date: 5 December 2026</p>
+      <p>These terms apply to the Stapeliad Collector app (“the app”). By using the app you agree to them. If you do not agree, please do not use the app.</p>
+      <h3>1. Who owns the app</h3>
+      <p>The app, its design, text, plant list and artwork are © 2026 Henry van der Schyff. You may use the demo copy free of charge for your own plant collection and share the link with other collectors. You may not copy, sell, rebrand or publish the app or its plant list as your own without written permission.</p>
+      <h3>2. Paid licence</h3>
+      <p>The demo copy works fully but shows a demo label. A once-off licence fee, shown in the app, removes the label and shows “Licensed to” with your name. Payment is by EFT; your unlock link and code are sent to you once the payment has been received. Your unlock code is personal: you may use it on your own phones and computers, but you may not share or sell it. A code that has been shared may be cancelled in a future version. If your code does not work, contact the developer.</p>
+      <h3>3. Your data and privacy</h3>
+      <ul>
+        <li>The app has no accounts and does no tracking or advertising. Your plants, photos, notes and treatments are saved <strong>only on your own device</strong>; they are not sent to the developer or anyone else.</li>
+        <li>The camera is used only when you take a plant photo or scan a label. Photos stay on your device.</li>
+        <li>Your name, if you add it, is shown only in the app and in files you choose to export.</li>
+        <li>The name and contact details you send with your proof of payment are used only to issue your licence and, if needed, to send it again.</li>
+        <li>Backups, plant lists and tables you export or share are your responsibility. Shared plant lists leave out codes, localities, notes, permits and photos, but check what you send.</li>
+        <li>Because the developer holds none of your plant records, the developer cannot see, recover or delete your data for you. You control it on your device.</li>
+      </ul>
+      <h3>4. Keep your own backups</h3>
+      <p>Data can be lost if you clear your browser, remove the app, change or lose your phone, or if the device fails. Make regular backups with <em>Back up now</em> and keep a copy on another device. The developer is not responsible for lost records or photos.</p>
+      <h3>5. Plant information is a guide only</h3>
+      <p>The plant list, accepted names, growing guide and tips are general information for hobby growers. They may be incomplete or out of date, and they are not professional horticultural, botanical or scientific advice. Check names and identifications against a current reference.</p>
+      <h3>6. Pesticides and treatments</h3>
+      <p>The treatment log is a record-keeping tool only; the app does not recommend any product. Always read and follow the product label, use only products registered for that use in South Africa, wear protective equipment and keep chemicals away from children and animals.</p>
+      <h3>7. Permits, CITES and the law</h3>
+      <p>You are responsible for obeying the law about the plants you collect, keep, propagate, sell, trade or send, including provincial nature-conservation permits and CITES. The CITES reminders in the app may be incomplete or out of date and are not legal advice. Never remove plants from the wild without the required permits and the landowner’s permission.</p>
+      <h3>8. No warranty</h3>
+      <p>The app is provided “as is”, without any warranty that it will be error-free, always available or suitable for a particular purpose. It may change or stop working, for example when browsers change.</p>
+      <h3>9. Limitation of liability</h3>
+      <p>As far as the law allows, the developer is not liable for any loss or damage arising from your use of the app, including lost data, plant losses, fines or penalties, or decisions you make based on information in the app. Nothing in these terms limits any right you have that cannot be excluded by law.</p>
+      <h3>10. Other people’s content</h3>
+      <p>Names of suppliers, products or places mentioned in the app are for information only and are not endorsements. Contact details may change.</p>
+      <h3>11. Changes to these terms</h3>
+      <p>These terms may be updated in a new version of the app. The effective date above shows the current version. If you keep using the app after a change, the updated terms apply.</p>
+      <h3>12. Governing law</h3>
+      <p>These terms are governed by the laws of the Republic of South Africa.</p>
+    </div>
+    <p id="termsContact" class="terms-contact hidden"></p>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="closeTerms2" class="btn primary">Close</button>
+  </div>
+</dialog>
 
 <!-- ============ CAMERA ============ -->
 <dialog id="cameraDialog" class="camera-dialog">
@@ -654,6 +840,8 @@
 <div id="toast" class="toast hidden"><span id="toastMsg"></span><button type="button" id="toastUndo" class="smallbtn">Undo</button></div>
 
 <script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="licence.js"></script>
 <script src="qr.js"></script>
 <script src="checklist.js"></script>
 <script src="app.js"></script>
