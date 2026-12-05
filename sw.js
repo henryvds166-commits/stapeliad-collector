@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stapeliad-collector-v1.6.6';
+const CACHE_NAME = 'stapeliad-collector-v1.6.7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const APP_SHELL = [
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
+  './apple-touch-icon.png',
   './sample-import.json',
   './example-plant.js'
 ];
