@@ -651,3 +651,7 @@ footer{font-size:13px}
 .gps-row.blurred input:not(:focus){filter:blur(5px);color:transparent;text-shadow:0 0 10px #33413a}
 .gps-field small{font-weight:500;color:var(--muted)}
 @media (max-width:420px){.gps-row{flex-direction:column}}
+.si-tag.qty-tag{background:#e9f1eb;color:#183d32;font-weight:800}
+.si-tag.colour-tag{background:#fff4dc;color:#6b4f12}
+.field-hint{display:block;margin-top:4px;font-size:13px;font-weight:500;color:var(--muted)}
+#quantity{max-width:140px}

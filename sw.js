@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stapeliad-collector-v1.6.1-r1';
+const CACHE_NAME = 'stapeliad-collector-v1.6.2-r1';
 const APP_SHELL = [
   './',
   './index.html',

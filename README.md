@@ -1,6 +1,15 @@
-# Stapeliad Collector — Version 1.6.1
+# Stapeliad Collector — Version 1.6.2
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.2 — number of plants and colour variation
+- **How many plants of this one?** Record how many plants you have of the same species in one record (1–999). Cards show 🪴 ×3 when you have more than one, and the **Plants** counter on the home screen adds them up.
+- **Colour variation / form (optional).** Note the colour or markings of this plant, e.g. *yellow form*, *dark maroon*, *heavily spotted* — many stapeliads differ by locality. Suggestions are offered in English or Afrikaans, or type your own. It shows on the card (🎨) and is included in search and the Excel table.
+- Both fields are kept in backups and restores. Existing plants count as 1 plant with no colour noted.
+
+---
+
+# Version 1.6.1 notes
 
 ## What's new in v1.6.1 — easier to start and install
 - **Cover first:** the app opens with the flower cover and one line saying what it does. The new app icon is the striped *Huernia* in a gold ring (phone, iPhone, Android round icon and browser tab).

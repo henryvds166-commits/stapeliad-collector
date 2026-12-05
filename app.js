@@ -179,7 +179,7 @@
     if (!h) {
       const text = normText([
         p.plantCode, p.scientificName, p.author, p.acceptedName, p.genus, p.family,
-        p.siNumber, p.fieldNumber, p.tagNumber, p.locality, p.gps, p.notes,
+        p.siNumber, p.fieldNumber, p.tagNumber, p.locality, p.gps, p.colourForm, p.notes,
         p.acquiredFrom, p.floweringSeason, p.rootstock, p.permitNumber, p.lossCause
       ].join(' '));
       h = { text, tokens: [...new Set(text.split(' ').filter(Boolean))] };
@@ -197,7 +197,7 @@
     p.genus = str(p.genus) || deriveGenus(p.scientificName);
     p.family = str(p.family) || 'Apocynaceae';
     ['author', 'acceptedName', 'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock',
-      'dormancy', 'floweringSeason', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
+      'dormancy', 'floweringSeason', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'colourForm', 'notes',
       'plantCode', 'codeName', 'labelPrintedName', 'labelPrintedCode', 'labelPrintedAt',
       'lossDate', 'lossCause', 'lossNotes', 'permitNumber', 'sourceLegality', 'citesAppendix',
       // legacy v1.1 pollination fields are preserved in JSON backups but no longer shown
@@ -206,6 +206,7 @@
     p.plantCode = p.plantCode.toUpperCase();
     p.favourite = parseBool(p.favourite);
     p.sensitiveLocality = parseBool(p.sensitiveLocality);
+    p.quantity = Math.min(999, Math.max(1, parseInt(p.quantity, 10) || 1));
 
     if (Array.isArray(p.photos)) {
       p.photos = p.photos
@@ -563,9 +564,12 @@
     $('nameList').innerHTML = names.map((n) => `<option value="${esc(n)}">`).join('');
   }
 
+  const COLOUR_FORMS_EN = ['Typical colour', 'Yellow form', 'Red form', 'Dark maroon / almost black', 'Pale / cream form', 'Heavily spotted', 'Lightly spotted', 'Striped', 'Hairy form', 'Smooth (hairless) form', 'Unusual colour (locality form)'];
+  const COLOUR_FORMS_AF = ['Tipiese kleur', 'Geel vorm', 'Rooi vorm', 'Donker maroen / byna swart', 'Bleek / roomkleurige vorm', 'Swaar gespikkel', 'Liggies gespikkel', 'Gestreep', 'Harige vorm', 'Gladde (haarlose) vorm', 'Ongewone kleur (lokaliteitsvorm)'];
+
   // ---------- rendering ----------
   function renderStats() {
-    const inColl = state.plants.filter(isPot).length;
+    const inColl = state.plants.filter(isPot).reduce((sum, p) => sum + (p.quantity || 1), 0);
     const refs = state.plants.filter((p) => p.status === 'reference').length;
     const genera = new Set(state.plants.filter((p) => p.status !== 'reference').map((p) => p.genus).filter(Boolean)).size;
     const due = state.treatments.filter(isTreatmentDue).length;
@@ -686,6 +690,8 @@
       state.advanced && p.plantCode ? `<span class="si-tag code-tag">${esc(p.plantCode)}</span>` : '',
       `<span class="si-tag status-${esc(p.status)}">${esc(STATUS_LABELS[p.status] || p.status)}</span>`,
       p.dormancy ? `<span class="si-tag ${p.dormancy === 'winter' ? 'winter-tag' : p.dormancy === 'summer' ? 'summer-tag' : ''}">${esc(DORMANCY_LABELS[p.dormancy] || p.dormancy)}</span>` : '',
+      p.quantity > 1 ? `<span class="si-tag qty-tag">🪴 ×${p.quantity}</span>` : '',
+      p.colourForm ? `<span class="si-tag colour-tag">🎨 ${esc(p.colourForm)}</span>` : '',
       p.lastFlowered ? `<span class="si-tag flower-tag">🌸 ${esc(fmtDate(p.lastFlowered))}</span>` : (p.floweringSeason ? `<span class="si-tag flower-tag">${esc(p.floweringSeason)}</span>` : ''),
       p.status === 'deceased' ? `<span class="si-tag status-deceased">✝ ${esc(p.lossCause || 'Cause not recorded')}</span>` : '',
       dueCount ? `<span class="si-tag status-deceased">⚠ ${dueCount} due</span>` : '',
@@ -1159,6 +1165,9 @@
     $('floweringSeason').value = src?.floweringSeason || '';
     $('acquiredDate').value = cloneFrom || !src ? todayISO() : (src?.acquiredDate || '');
     $('acquiredFrom').value = cloneFrom ? 'Own propagation' : (src?.acquiredFrom || '');
+    $('quantity').value = cloneFrom ? 1 : (src?.quantity || 1);
+    $('colourForm').value = src?.colourForm || '';
+    $('colourList').innerHTML = (isAf() ? COLOUR_FORMS_AF : COLOUR_FORMS_EN).map((c) => `<option value="${esc(c)}">`).join('');
     {
       const loc = $('locality'); const v = src?.locality || '';
       loc.querySelectorAll('option[data-old]').forEach((o) => o.remove());
@@ -1690,7 +1699,7 @@
   const FULL_CSV_COLS = [
     'id', 'plantCode', 'status', 'family', 'genus', 'scientificName', 'author', 'acceptedName',
     'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock', 'dormancy',
-    'floweringSeason', 'lastFlowered', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
+    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
     'sourceLegality', 'permitNumber', 'citesAppendix', 'sensitiveLocality',
     'lossDate', 'lossCause', 'lossNotes', 'favourite'
   ];
@@ -2617,6 +2626,8 @@
         acquiredFrom: $('acquiredFrom').value,
         locality: $('locality').value,
         gps: $('gps').value,
+        quantity: $('quantity').value,
+        colourForm: $('colourForm').value,
         notes: $('notes').value,
         lossDate: status === 'deceased' ? $('lossDate').value : '',
         lossCause: status === 'deceased' ? $('lossCause').value : '',
@@ -3346,7 +3357,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.1';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.2';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();

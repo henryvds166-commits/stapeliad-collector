@@ -1,7 +1,7 @@
 window.APP_CONFIG = {
   brandName: 'STAPELIAD COLLECTOR',
   brandTag: 'MY STAPELIAD COLLECTION',
-  footerName: 'Stapeliad Collector v1.6.1',
+  footerName: 'Stapeliad Collector v1.6.2',
   footerNote: 'Offline-first IndexedDB · Zero tracking',
   dbName: 'stapeliads-research-explorer',
   dbVersion: 1,

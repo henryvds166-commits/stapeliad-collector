@@ -398,6 +398,10 @@
           <small id="nameCheck" class="namecheck"></small>
         </label>
 
+        <label>How many plants of this one?<input id="quantity" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
+        <label class="wide">Colour variation / form <small>(optional)</small><input id="colourForm" list="colourList" placeholder="e.g. yellow form, dark maroon, heavily spotted" autocomplete="off"><datalist id="colourList"></datalist>
+          <small class="field-hint">Some stapeliads differ in colour or markings depending on where they come from.</small>
+        </label>
         <div class="wide lossbox hidden" id="lossBox">
           <div class="subgrid">
             <label>Date lost<input id="lossDate" type="date"></label>
