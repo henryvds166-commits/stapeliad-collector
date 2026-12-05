@@ -1,6 +1,20 @@
-# Stapeliad Collector — Version 1.6
+# Stapeliad Collector — Version 1.6.1
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.1 — easier to start and install
+- **Cover first:** the app opens with the flower cover and one line saying what it does. The new app icon is the striped *Huernia* in a gold ring (phone, iPhone, Android round icon and browser tab).
+- **Install help that knows your device:** a green bar tells people exactly how to put the app on their phone or computer — inside Facebook ("Open in Chrome"), Android Chrome (one-tap **Install app** where allowed), iPhone Safari, Windows PC/laptop (Chrome and Edge) and Mac. **Not now** turns it into a button, **Put the app on my phone or computer**, so it can always be found again. Welcome step 3 (**Show me**) uses the same help.
+- **Show me an example:** new users can add one example plant (with photo and flowering dates) and remove it again with **Remove example**.
+- **Where it grows in the wild:** pick a South African province or another country from a list (in English or Afrikaans). Older typed localities are kept.
+- **Exact place or GPS (optional),** with **📍 Use where I am**. Tick **Hide the exact place (rare or endangered plant)** to blur it on screen, hide the province on the plant card and leave the GPS out of the Excel table. Your own backup keeps it.
+- **Easier to read and use:** bigger small print, the floating **Add plant** button moves out of the way of the welcome steps, the licence box stays small until you have added a few plants, the app opens in Afrikaans on Afrikaans phones, and the connection light only shows **Offline** when it matters.
+- **Resources** open as a list with its own button; each book or website opens on its own. Terms & conditions now match the Succulent & Cactus Collector app.
+- Your plants carry over: v1.6.1 uses the same storage as v1.6.
+
+---
+
+# Version 1.6 notes
 
 ## What's new in v1.6 — English & Afrikaans, demo copy and paid licence (R149)
 - **English and Afrikaans.** A language switch at the top translates the whole app, including pop-ups, messages, the growing guide, Terms, the Word plant list and the cover image (Afrikaans title panel). Plant names and your own notes are never changed.

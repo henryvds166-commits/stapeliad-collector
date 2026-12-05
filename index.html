@@ -447,7 +447,11 @@
           </select>
         </label>
         <label>Flowering season<input id="floweringSeason" placeholder="e.g. Late summer to autumn"></label>
-        <label class="wide">Where it grows in the wild (locality)<textarea id="locality" rows="2" placeholder="Provenance, elevation, substrate notes…"></textarea></label>
+        <label class="wide">Where it grows in the wild (country or province)<select id="locality"><option value="">— not sure / not recorded —</option><option value="" disabled>— South Africa (province) —</option><option value="Eastern Cape">Eastern Cape</option><option value="Free State">Free State</option><option value="Gauteng">Gauteng</option><option value="KwaZulu-Natal">KwaZulu-Natal</option><option value="Limpopo">Limpopo</option><option value="Mpumalanga">Mpumalanga</option><option value="North West">North West</option><option value="Northern Cape">Northern Cape</option><option value="Western Cape">Western Cape</option><option value="" disabled>— Other countries —</option><option value="Namibia">Namibia</option><option value="Botswana">Botswana</option><option value="Zimbabwe">Zimbabwe</option><option value="Mozambique">Mozambique</option><option value="Eswatini">Eswatini</option><option value="Lesotho">Lesotho</option><option value="Zambia">Zambia</option><option value="Malawi">Malawi</option><option value="Angola">Angola</option><option value="Tanzania">Tanzania</option><option value="Kenya">Kenya</option><option value="Ethiopia">Ethiopia</option><option value="Somalia">Somalia</option><option value="Madagascar">Madagascar</option><option value="Yemen">Yemen</option><option value="Oman">Oman</option><option value="Saudi Arabia">Saudi Arabia</option><option value="" disabled>——————</option><option value="Cultivated origin">Cultivated origin (not from the wild)</option></select></label>
+        <label class="wide gps-field">Exact place or GPS <small>(optional)</small>
+          <span class="gps-row" id="gpsRow"><input id="gps" placeholder="e.g. -32.35, 22.58 or the farm name" autocomplete="off"><button type="button" id="gpsHere" class="btn secondary">📍 Use where I am</button></span>
+        </label>
+        <label class="checkline wide"><span><input type="checkbox" id="sensitiveLocality"> <strong>Hide the exact place (rare or endangered plant)</strong></span><small>The GPS or place is blurred on screen and left out of the Excel table and shared lists. Your own backup keeps it.</small></label>
         <label class="adv">Family<input id="family" list="familyList" placeholder="Apocynaceae" autocomplete="off"><datalist id="familyList"></datalist></label>
         <label class="wide adv">Accepted name / synonym<input id="acceptedName" placeholder="e.g. Synonym of Orbea sprengeri"></label>
         <div class="wide section-divider adv"><span>LEGAL &amp; CONSERVATION</span></div>
@@ -470,7 +474,6 @@
           </select>
           <small id="citesHint" class="namecheck"></small>
         </label>
-        <label class="checkline adv"><span><input type="checkbox" id="sensitiveLocality"> <strong>Sensitive locality</strong></span><small>Locality is withheld when you export a shareable list.</small></label>
           </div>
         </details>
 

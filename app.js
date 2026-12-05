@@ -179,7 +179,7 @@
     if (!h) {
       const text = normText([
         p.plantCode, p.scientificName, p.author, p.acceptedName, p.genus, p.family,
-        p.siNumber, p.fieldNumber, p.tagNumber, p.locality, p.notes,
+        p.siNumber, p.fieldNumber, p.tagNumber, p.locality, p.gps, p.notes,
         p.acquiredFrom, p.floweringSeason, p.rootstock, p.permitNumber, p.lossCause
       ].join(' '));
       h = { text, tokens: [...new Set(text.split(' ').filter(Boolean))] };
@@ -197,7 +197,7 @@
     p.genus = str(p.genus) || deriveGenus(p.scientificName);
     p.family = str(p.family) || 'Apocynaceae';
     ['author', 'acceptedName', 'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock',
-      'dormancy', 'floweringSeason', 'acquiredDate', 'acquiredFrom', 'locality', 'notes',
+      'dormancy', 'floweringSeason', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
       'plantCode', 'codeName', 'labelPrintedName', 'labelPrintedCode', 'labelPrintedAt',
       'lossDate', 'lossCause', 'lossNotes', 'permitNumber', 'sourceLegality', 'citesAppendix',
       // legacy v1.1 pollination fields are preserved in JSON backups but no longer shown
@@ -691,7 +691,7 @@
       dueCount ? `<span class="si-tag status-deceased">⚠ ${dueCount} due</span>` : '',
       state.advanced && isPot(p) && ls === 'outdated' ? '<span class="si-tag warn-tag">🏷 Reprint label</span>' : '',
       state.advanced && isPot(p) && (ls === 'unprinted' || ls === 'none') ? '<span class="si-tag warn-tag">🏷 Needs label</span>' : '',
-      state.advanced && p.sensitiveLocality ? '<span class="si-tag lock-tag">🔒 Sensitive</span>' : '',
+      p.sensitiveLocality ? '<span class="si-tag lock-tag">🔒 Place hidden</span>' : '',
       state.advanced && (p.citesAppendix === 'I' || p.citesAppendix === 'II') ? `<span class="si-tag lock-tag">CITES ${esc(p.citesAppendix)}</span>` : ''
     ].filter(Boolean).join('');
   }
@@ -699,7 +699,7 @@
   function renderCard(p) {
     const img = safeImageUrl(p.photos[0]?.dataUrl || '');
     const dueCount = treatmentsForPlant(p).filter(isTreatmentDue).length;
-    const metaParts = [p.locality, p.acquiredFrom].filter(Boolean).map(esc).join(' · ');
+    const metaParts = [p.locality && !p.sensitiveLocality ? (window.t ? window.t(p.locality) : p.locality) : '', p.acquiredFrom].filter(Boolean).map(esc).join(' · ');
 
     return `
       <article class="plant-card">
@@ -1159,7 +1159,15 @@
     $('floweringSeason').value = src?.floweringSeason || '';
     $('acquiredDate').value = cloneFrom || !src ? todayISO() : (src?.acquiredDate || '');
     $('acquiredFrom').value = cloneFrom ? 'Own propagation' : (src?.acquiredFrom || '');
-    $('locality').value = src?.locality || '';
+    {
+      const loc = $('locality'); const v = src?.locality || '';
+      loc.querySelectorAll('option[data-old]').forEach((o) => o.remove());
+      if (v && ![...loc.options].some((o) => o.value === v)) {
+        const o = document.createElement('option'); o.value = v; o.textContent = v; o.dataset.old = '1';
+        loc.insertBefore(o, loc.options[1]);
+      }
+      loc.value = v;
+    }
     $('notes').value = isEdit ? (src?.notes || '') : '';
     $('lossDate').value = isEdit ? (src?.lossDate || '') : '';
     $('lossCause').value = isEdit ? (src?.lossCause || '') : '';
@@ -1168,6 +1176,8 @@
     $('permitNumber').value = src?.permitNumber || '';
     $('citesAppendix').value = src?.citesAppendix || '';
     $('sensitiveLocality').checked = Boolean(src?.sensitiveLocality);
+    $('gps').value = src?.gps || '';
+    $('gpsRow').classList.toggle('blurred', $('sensitiveLocality').checked);
 
     workingPhotos = isEdit ? src.photos.map((ph) => ({ ...ph })) : [];
     workingFlowerLog = isEdit ? src.floweringLog.map((ev) => ({ ...ev })) : [];
@@ -1680,7 +1690,7 @@
   const FULL_CSV_COLS = [
     'id', 'plantCode', 'status', 'family', 'genus', 'scientificName', 'author', 'acceptedName',
     'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock', 'dormancy',
-    'floweringSeason', 'lastFlowered', 'acquiredDate', 'acquiredFrom', 'locality', 'notes',
+    'floweringSeason', 'lastFlowered', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
     'sourceLegality', 'permitNumber', 'citesAppendix', 'sensitiveLocality',
     'lossDate', 'lossCause', 'lossNotes', 'favourite'
   ];
@@ -2309,6 +2319,20 @@
     });
     $('wsNameBtn').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); openOwnerEditor(); });
     $('wsPlantBtn').addEventListener('click', () => openPlantDialog(null));
+    $('sensitiveLocality').addEventListener('change', () => $('gpsRow').classList.toggle('blurred', $('sensitiveLocality').checked));
+    $('gpsHere').addEventListener('click', () => {
+      const tr_ = (m) => (window.t ? window.t(m) : m);
+      if (!navigator.geolocation) { showToast(tr_('Could not get your location. Check that location is switched on and allowed for this app.')); return; }
+      $('gpsHere').disabled = true;
+      navigator.geolocation.getCurrentPosition((pos) => {
+        $('gps').value = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        $('gpsHere').disabled = false;
+        showToast(tr_('Location added.'));
+      }, () => {
+        $('gpsHere').disabled = false;
+        showToast(tr_('Could not get your location. Check that location is switched on and allowed for this app.'));
+      }, { enableHighAccuracy: true, timeout: 15000 });
+    });
     $('wsHomeBtn').addEventListener('click', () => {
       if (deferredInstall) { $('installBtn').click(); return; }
       try { localStorage.removeItem('stapeliad-install-dismissed'); } catch (_) { /* ignore */ }
@@ -2592,6 +2616,7 @@
         acquiredDate: $('acquiredDate').value,
         acquiredFrom: $('acquiredFrom').value,
         locality: $('locality').value,
+        gps: $('gps').value,
         notes: $('notes').value,
         lossDate: status === 'deceased' ? $('lossDate').value : '',
         lossCause: status === 'deceased' ? $('lossCause').value : '',
@@ -2860,7 +2885,7 @@
     $('cleanupTaxonomy').addEventListener('click', runTaxonomyCleanup);
     $('exportData').addEventListener('click', exportJSON);
     $('exportCsv').addEventListener('click', () => {
-      downloadFile(`stapeliad-collector-plant-table-${todayISO()}.csv`, toCSV(state.plants, FULL_CSV_COLS), 'text/csv;charset=utf-8');
+      downloadFile(`stapeliad-collector-plant-table-${todayISO()}.csv`, toCSV(state.plants.map((p) => (p.sensitiveLocality ? { ...p, gps: '' } : p)), FULL_CSV_COLS), 'text/csv;charset=utf-8');
       showNotice('Plant table saved for Excel. It has no photos — use Back up now for a full backup.');
     });
     $('exportShare').addEventListener('click', exportShareList);
@@ -3321,7 +3346,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.1';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();
