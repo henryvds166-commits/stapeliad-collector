@@ -1,6 +1,16 @@
-# Stapeliad Collector — Version 1.6.2
+# Stapeliad Collector — Version 1.6.3
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.3 — import my plant list from Excel
+- **Import my plant list** (Backup & sharing, and on the empty home screen): choose an Excel (.xlsx) or CSV file and the app adds the plants for you. No conversion needed; CSV files with commas, semicolons or tabs all work.
+- **Finds the columns by itself**, in English or Afrikaans: Name/Naam, Genus + Species, Qty/Aantal, Colour/Kleur, Locality/Lokaliteit, Source/Bron, Notes/Notas. Any guess can be changed.
+- **Check every plant before saving:** ✓ in the stapeliad list, "Did you mean …?" for spelling slips (one tap to fix), new names kept as typed, and plants already in the app (skip, add to its number, or add separately). Untick anything you don't want; add them as *In my collection* or *Wishlist*.
+- Number of plants, colour form, locality (matched to the province/country list), source and notes come across from the list. Photos and flowering dates are added per plant afterwards.
+
+---
+
+# Version 1.6.2 notes
 
 ## What's new in v1.6.2 — number of plants and colour variation
 - **How many plants of this one?** Record how many plants you have of the same species in one record (1–999). Cards show 🪴 ×3 when you have more than one, and the **Plants** counter on the home screen adds them up.

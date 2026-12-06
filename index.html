@@ -226,6 +226,15 @@
         <span class="storage-label" id="storageInfo">Stored on this device</span>
       </div>
     </article>
+    <article class="manage-card import-card">
+      <div class="manage-icon">📥</div>
+      <div>
+        <h3>Import my plant list</h3>
+        <p>Already keep your plants in Excel? Choose the file and the app adds them for you. You can check every plant before anything is saved.</p>
+        <label class="btn secondary filebutton">📥 Choose Excel or CSV file<input id="listFile" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+        <small class="field-hint">Works with Excel (.xlsx) and CSV files. Put each plant on its own row, with headings such as Name, Number, Colour and Locality in the first row.</small>
+      </div>
+    </article>
     <article class="manage-card share-card">
       <div class="manage-icon">📄</div>
       <div>
@@ -812,6 +821,29 @@
 </dialog>
 
 <!-- ============ PRODUCT LIBRARY ============ -->
+<dialog id="listDialog" class="wide-dialog list-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">IMPORT MY PLANT LIST</p><h2>Check your plants</h2></div>
+    <button type="button" class="close" id="closeList" aria-label="Close">×</button>
+  </div>
+  <div class="list-body">
+    <p id="listSummary" class="list-summary"></p>
+    <details class="list-cols">
+      <summary>Columns the app found (change them if something is wrong)</summary>
+      <div class="formgrid flat list-colgrid" id="listColGrid"></div>
+    </details>
+    <div class="list-tools">
+      <label>Add them as <select id="listStatus"><option value="collection">In my collection</option><option value="reference">Wishlist (I don’t have it yet)</option></select></label>
+      <span class="btn-row"><button type="button" id="listAll" class="smallbtn">Tick all</button><button type="button" id="listNone" class="smallbtn">Untick all</button></span>
+    </div>
+    <div id="listRows" class="list-rows"></div>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="cancelList" class="btn secondary">Cancel</button>
+    <button type="button" id="doList" class="btn primary">Add plants</button>
+  </div>
+</dialog>
 <dialog id="productDialog" class="wide-dialog">
   <div class="dialoghead">
     <div><p class="eyebrow">TREATMENT PRODUCTS</p><h2>My products</h2></div>

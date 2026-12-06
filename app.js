@@ -766,7 +766,7 @@
           : statusVal === 'collection' && !$('search').value.trim() && state.plants.some((p) => p.status === 'reference')
             ? 'No plants in your collection yet. Tap <strong>＋ Add plant</strong> to record your first one.'
             : 'No plants match your current search and filters.'
-      }</div>${!hasAny && !CFG.demo ? '<div class="empty-example"><button type="button" class="btn secondary" id="showExample">Show me an example</button></div>' : ''}`;
+      }</div>${!hasAny && !CFG.demo ? '<div class="empty-example"><button type="button" class="btn secondary" id="showExample">Show me an example</button> <button type="button" class="btn secondary" id="emptyImportList">📥 Import my Excel list</button></div>' : ''}`;
       return;
     }
 
@@ -2930,6 +2930,303 @@
   }
 
 
+  // ---------- import my plant list (Excel / CSV) ----------
+  const L = (en, af) => (window.I18N && window.I18N.lang === 'af' ? af : en);
+  const LIST_FIELDS = [
+    ['name', 'Plant name (genus + species)', 'Plantnaam (genus + spesie)'],
+    ['genus', 'Genus (if in its own column)', 'Genus (as dit ’n eie kolom het)'],
+    ['species', 'Species (if in its own column)', 'Spesie (as dit ’n eie kolom het)'],
+    ['quantity', 'Number of plants', 'Aantal plante'],
+    ['colourForm', 'Colour variation / form', 'Kleurvariasie / vorm'],
+    ['locality', 'Where it grows in the wild', 'Waar dit in die natuur groei'],
+    ['acquiredFrom', 'Where you got it', 'Waar jy dit gekry het'],
+    ['notes', 'Notes', 'Notas']
+  ];
+  const LIST_SYNONYMS = {
+    name: ['plant name', 'plantname', 'plantnaam', 'name', 'naam', 'scientific name', 'botanical name', 'species name', 'spesienaam', 'taxon', 'plant', 'plante'],
+    genus: ['genus', 'geslag', 'genera'],
+    species: ['species', 'spesie', 'specie', 'epithet', 'sp'],
+    quantity: ['quantity', 'qty', 'aantal', 'number', 'no of plants', 'number of plants', 'count', 'hoeveel', 'nr', 'no', 'pots', 'potte'],
+    colourForm: ['colour', 'color', 'kleur', 'colour form', 'form', 'vorm', 'variation', 'variasie', 'kleurvorm', 'flower colour', 'blomkleur'],
+    locality: ['locality', 'lokaliteit', 'location', 'origin', 'oorsprong', 'herkoms', 'provenance', 'province', 'provinsie', 'country', 'land', 'area', 'distribution', 'verspreiding'],
+    acquiredFrom: ['source', 'bron', 'from', 'bought from', 'supplier', 'nursery', 'kwekery', 'gekry by', 'where from'],
+    notes: ['notes', 'note', 'notas', 'nota', 'comments', 'comment', 'remarks', 'opmerkings', 'kommentaar']
+  };
+  const PLACE_AF = { 'Eastern Cape': 'Oos-Kaap', 'Free State': 'Vrystaat', 'North West': 'Noordwes', 'Northern Cape': 'Noord-Kaap', 'Western Cape': 'Wes-Kaap', Namibia: 'Namibië', Mozambique: 'Mosambiek', Zambia: 'Zambië', Tanzania: 'Tanzanië', Kenya: 'Kenia', Ethiopia: 'Ethiopië', Somalia: 'Somalië', Madagascar: 'Madagaskar', Yemen: 'Jemen', 'Saudi Arabia': 'Saoedi-Arabië' };
+  const listState = { headers: [], rows: [], map: {}, items: [], fileName: '' };
+
+  async function unzipEntries(buf) {
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('zip');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const out = {};
+    for (let n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true);
+      const elen = dv.getUint16(p + 30, true);
+      const clen = dv.getUint16(p + 32, true);
+      const loc = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+      const start = loc + 30 + dv.getUint16(loc + 26, true) + dv.getUint16(loc + 28, true);
+      out[name] = { method, data: u8.subarray(start, start + csize) };
+      p += 46 + nlen + elen + clen;
+    }
+    return out;
+  }
+  async function zipText(entry) {
+    if (!entry) return '';
+    if (entry.method === 0) return new TextDecoder().decode(entry.data);
+    if (typeof DecompressionStream === 'undefined') throw new Error('nodeflate');
+    const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+  }
+  async function readXlsx(buf) {
+    const z = await unzipEntries(buf);
+    const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
+    const tags = (doc, tag) => Array.from(doc.getElementsByTagName(tag));
+    let sheetPath = 'xl/worksheets/sheet1.xml';
+    try {
+      const wb = xml(await zipText(z['xl/workbook.xml']));
+      const first = tags(wb, 'sheet')[0];
+      const rid = first && (first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+      const rels = xml(await zipText(z['xl/_rels/workbook.xml.rels']));
+      const rel = tags(rels, 'Relationship').find((r) => r.getAttribute('Id') === rid);
+      if (rel) {
+        const t = rel.getAttribute('Target');
+        sheetPath = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+      }
+    } catch (_) { /* fall back to sheet1 */ }
+    const shared = [];
+    if (z['xl/sharedStrings.xml']) {
+      tags(xml(await zipText(z['xl/sharedStrings.xml'])), 'si').forEach((si) => shared.push(tags(si, 't').map((t) => t.textContent).join('')));
+    }
+    const sheet = xml(await zipText(z[sheetPath] || z['xl/worksheets/sheet1.xml']));
+    const colIdx = (ref) => { let n = 0; for (const ch of ref.replace(/[0-9]/g, '')) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+    const rows = [];
+    tags(sheet, 'row').forEach((r) => {
+      const row = [];
+      tags(r, 'c').forEach((c, i) => {
+        const ref = c.getAttribute('r');
+        const ci = ref ? colIdx(ref) : i;
+        const type = c.getAttribute('t');
+        const v = c.getElementsByTagName('v')[0];
+        let val = '';
+        if (type === 's') val = shared[Number(v?.textContent)] ?? '';
+        else if (type === 'inlineStr') val = tags(c, 't').map((t) => t.textContent).join('');
+        else val = v ? v.textContent : '';
+        row[ci] = String(val).trim();
+      });
+      for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = '';
+      if (row.some((x) => x)) rows.push(row);
+    });
+    return rows;
+  }
+  function readDelimited(text) {
+    const clean = text.replace(/^﻿/, '');
+    const firstLine = clean.split(/\r?\n/)[0] || '';
+    const count = (ch) => firstLine.split(ch).length - 1;
+    const delim = [';', '\t', ','].sort((a, b) => count(b) - count(a))[0];
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let q = false;
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (q) {
+        if (ch === '"' && clean[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cell.trim()); cell = ''; }
+      else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && clean[i + 1] === '\n') i++;
+        row.push(cell.trim()); if (row.some((x) => x)) rows.push(row); row = []; cell = '';
+      } else cell += ch;
+    }
+    row.push(cell.trim()); if (row.some((x) => x)) rows.push(row);
+    return rows;
+  }
+  function headerKey(h) { return String(h || '').toLowerCase().replace(/[^a-zà-ÿ ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function guessMap(headers) {
+    const map = {};
+    const used = new Set();
+    Object.keys(LIST_SYNONYMS).forEach((field) => {
+      const syn = LIST_SYNONYMS[field];
+      let idx = headers.findIndex((h, i) => !used.has(i) && syn.includes(headerKey(h)));
+      if (idx < 0) idx = headers.findIndex((h, i) => !used.has(i) && syn.some((s) => s.length > 3 && headerKey(h).includes(s)));
+      if (idx >= 0) { map[field] = idx; used.add(idx); }
+    });
+    if (map.name === undefined && map.genus === undefined && map.species !== undefined) { map.name = map.species; delete map.species; }
+    if (map.name === undefined && map.genus === undefined) map.name = 0;
+    return map;
+  }
+  function tidyName(s) {
+    const words = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    if (!words.length) return '';
+    return words.map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : (i === 1 && /^[A-Za-z-]+$/.test(w) ? w.toLowerCase() : w))).join(' ');
+  }
+  function canonPlace(v) {
+    const k = normText(v);
+    if (!k) return '';
+    for (const o of Array.from($('locality').options)) {
+      if (o.value && !o.disabled && (normText(o.value) === k || normText(o.textContent) === k)) return o.value;
+    }
+    const hit = Object.entries(PLACE_AF).find(([, af]) => normText(af) === k);
+    return hit ? hit[0] : String(v).trim();
+  }
+  function buildListItems() {
+    const { rows, map } = listState;
+    const cell = (r, f) => (map[f] === undefined || map[f] === '' ? '' : String(r[map[f]] ?? '').trim());
+    const idx = knownNameIndex();
+    listState.items = rows.map((r) => {
+      let name = cell(r, 'name');
+      const g = cell(r, 'genus');
+      const sp = cell(r, 'species');
+      if (!name && (g || sp)) name = sp && g && normText(sp).startsWith(normText(g)) ? sp : [g, sp].filter(Boolean).join(' ');
+      else if (name && g && !normText(name).startsWith(normText(g)) && name.split(/\s+/).length === 1) name = `${g} ${name}`;
+      name = tidyName(name);
+      if (!name) return null;
+      const item = {
+        name, use: name, check: true, dupMode: 'skip',
+        quantity: Math.min(999, Math.max(1, parseInt(cell(r, 'quantity'), 10) || 1)),
+        colourForm: cell(r, 'colourForm'), locality: canonPlace(cell(r, 'locality')),
+        acquiredFrom: cell(r, 'acquiredFrom'), notes: cell(r, 'notes')
+      };
+      const hit = idx.get(normText(name));
+      if (hit) { item.kind = 'ok'; item.use = hit.name; } else {
+        const s = closestNames(name, 1)[0];
+        item.kind = s ? 'fix' : 'new';
+        item.suggest = s || '';
+      }
+      item.dup = state.plants.find((p) => p.status !== 'deceased' && !String(p.id).startsWith('demo-') && normText(p.scientificName) === normText(item.use) && normText(p.colourForm || '') === normText(item.colourForm || '')) || null;
+      if (item.dup) item.check = false;
+      return item;
+    }).filter(Boolean);
+  }
+  function renderListDialog() {
+    const { headers, map, items } = listState;
+    $('listColGrid').innerHTML = LIST_FIELDS.map(([f, en, af]) => `<label>${esc(L(en, af))}<select data-listcol="${f}"><option value="">${esc(L('— not in my list —', '— nie in my lys nie —'))}</option>${headers.map((h, i) => `<option value="${i}"${map[f] === i ? ' selected' : ''}>${esc(h || L(`Column ${i + 1}`, `Kolom ${i + 1}`))}</option>`).join('')}</select></label>`).join('');
+    const nOk = items.filter((i) => i.kind === 'ok').length;
+    const nFix = items.filter((i) => i.kind === 'fix').length;
+    const nNew = items.filter((i) => i.kind === 'new').length;
+    const nDup = items.filter((i) => i.dup).length;
+    $('listSummary').innerHTML = L(
+      `<strong>${items.length} plants</strong> found in <em>${esc(listState.fileName)}</em>: ${nOk} match the stapeliad list, ${nFix} may be misspelt, ${nNew} new names${nDup ? `, ${nDup} already in your app` : ''}.`,
+      `<strong>${items.length} plante</strong> gevind in <em>${esc(listState.fileName)}</em>: ${nOk} pas by die stapeliad-lys, ${nFix} is dalk verkeerd gespel, ${nNew} nuwe name${nDup ? `, ${nDup} reeds in jou toep` : ''}.`);
+    $('listRows').innerHTML = items.map((it, i) => {
+      const meta = [it.quantity > 1 ? `🪴 ×${it.quantity}` : '', it.colourForm ? `🎨 ${esc(it.colourForm)}` : '', it.locality ? esc(window.t ? window.t(it.locality) : it.locality) : ''].filter(Boolean).join(' · ');
+      let badge = '';
+      if (it.kind === 'ok') badge = `<span class="lbadge ok">✓ ${esc(L('In the stapeliad list', 'In die stapeliad-lys'))}</span>`;
+      else if (it.kind === 'fix') badge = it.use === it.name
+        ? `<span class="lbadge fix">? ${esc(L('Did you mean', 'Bedoel jy'))} <button type="button" class="linkbtn" data-listfix="${i}"><em>${esc(it.suggest)}</em></button></span>`
+        : `<span class="lbadge ok">✓ ${esc(L('Corrected from', 'Reggemaak van'))} “${esc(it.name)}”</span>`;
+      else badge = `<span class="lbadge new">${esc(L('New name – kept as typed', 'Nuwe naam – gehou soos getik'))}</span>`;
+      const dup = it.dup ? `<label class="ldup">${esc(L('Already in your app:', 'Reeds in jou toep:'))} <select data-listdup="${i}">
+          <option value="skip"${it.dupMode === 'skip' ? ' selected' : ''}>${esc(L('Skip it', 'Slaan oor'))}</option>
+          <option value="add"${it.dupMode === 'add' ? ' selected' : ''}>${esc(L(`Add ${it.quantity} to its number`, `Tel ${it.quantity} by sy aantal`))}</option>
+          <option value="separate"${it.dupMode === 'separate' ? ' selected' : ''}>${esc(L('Add as a separate plant', 'Voeg by as ’n aparte plant'))}</option></select></label>` : '';
+      return `<div class="lrow ${it.dup ? 'is-dup' : ''} ${it.check || (it.dup && it.dupMode !== 'skip') ? '' : 'is-off'}">
+        <label class="lpick">${it.dup ? '' : `<input type="checkbox" data-listcheck="${i}"${it.check ? ' checked' : ''}>`}<span class="lname"><em>${esc(it.use)}</em></span></label>
+        <div class="linfo">${badge}${meta ? `<span class="lmeta">${meta}</span>` : ''}${dup}</div></div>`;
+    }).join('') || `<p class="empty">${esc(L('No plant names were found. Check which column has the plant names.', 'Geen plantname is gevind nie. Kyk watter kolom die plantname het.'))}</p>`;
+    updateListCount();
+  }
+  function updateListCount() {
+    const n = listState.items.filter((it) => (it.dup ? it.dupMode !== 'skip' : it.check)).length;
+    $('doList').textContent = L(`Add ${n} plant${n === 1 ? '' : 's'}`, `Voeg ${n} ${n === 1 ? 'plant' : 'plante'} by`);
+    $('doList').disabled = n === 0;
+  }
+  async function openListFile(file) {
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const u8 = new Uint8Array(buf);
+      let rows;
+      if (u8[0] === 0x50 && u8[1] === 0x4b) {
+        rows = await readXlsx(buf);
+      } else {
+        let text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { text = new TextDecoder('windows-1252').decode(buf); }
+        rows = readDelimited(text);
+      }
+      if (!rows.length) throw new Error('empty');
+      const width = Math.max(...rows.map((r) => r.length));
+      rows.forEach((r) => { while (r.length < width) r.push(''); });
+      const looksLikeHeader = rows[0].some((h) => Object.values(LIST_SYNONYMS).flat().includes(headerKey(h)))
+        || !knownNameIndex().get(normText(tidyName(rows[0][0])));
+      listState.headers = looksLikeHeader ? rows[0].map(String) : rows[0].map((_, i) => L(`Column ${i + 1}`, `Kolom ${i + 1}`));
+      listState.rows = looksLikeHeader ? rows.slice(1) : rows;
+      listState.map = looksLikeHeader ? guessMap(listState.headers) : { name: 0 };
+      listState.fileName = file.name;
+      buildListItems();
+      renderListDialog();
+      $('listDialog').showModal();
+    } catch (err) {
+      const msg = String(err && err.message) === 'nodeflate'
+        ? L('This browser cannot open Excel files. In Excel, choose File › Save As › CSV, then import the CSV file.', 'Hierdie blaaier kan nie Excel-lêers oopmaak nie. Kies in Excel File › Save As › CSV en voer dan die CSV-lêer in.')
+        : L('That file could not be read. Use an Excel (.xlsx) or CSV file with the plant names in one column.', 'Daardie lêer kon nie gelees word nie. Gebruik ’n Excel- (.xlsx) of CSV-lêer met die plantname in een kolom.');
+      showToast(msg);
+    }
+  }
+  async function doListImport() {
+    const status = $('listStatus').value;
+    const toSave = [];
+    let added = 0;
+    let topped = 0;
+    listState.items.forEach((it) => {
+      if (it.dup) {
+        if (it.dupMode === 'add') { toSave.push(normalizePlant({ ...it.dup, quantity: (it.dup.quantity || 1) + it.quantity })); topped++; return; }
+        if (it.dupMode !== 'separate') return;
+      } else if (!it.check) return;
+      toSave.push(normalizePlant({
+        id: uuid(), scientificName: it.use, genus: deriveGenus(it.use), status,
+        quantity: it.quantity, colourForm: it.colourForm, locality: it.locality,
+        acquiredFrom: it.acquiredFrom, notes: it.notes
+      }));
+      added++;
+    });
+    if (!toSave.length) return;
+    await dbPutMany('plants', toSave);
+    const byId = new Map(state.plants.map((p) => [p.id, p]));
+    toSave.forEach((p) => byId.set(p.id, p));
+    state.plants = [...byId.values()];
+    $('listDialog').close();
+    refreshAll();
+    showToast(L(`Added ${added} plant${added === 1 ? '' : 's'} from your list${topped ? `, ${topped} counted in with plants you already had` : ''}.`,
+      `${added} ${added === 1 ? 'plant' : 'plante'} uit jou lys bygevoeg${topped ? `, ${topped} by plante getel wat jy reeds gehad het` : ''}.`));
+  }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'listFile') { openListFile(t.files && t.files[0]); t.value = ''; return; }
+    if (t.dataset && t.dataset.listcol) {
+      listState.map[t.dataset.listcol] = t.value === '' ? undefined : Number(t.value);
+      buildListItems(); renderListDialog(); return;
+    }
+    if (t.dataset && t.dataset.listcheck !== undefined) {
+      listState.items[Number(t.dataset.listcheck)].check = t.checked;
+      t.closest('.lrow').classList.toggle('is-off', !t.checked); updateListCount(); return;
+    }
+    if (t.dataset && t.dataset.listdup !== undefined) {
+      listState.items[Number(t.dataset.listdup)].dupMode = t.value;
+      t.closest('.lrow').classList.toggle('is-off', t.value === 'skip'); updateListCount();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-listfix],#listAll,#listNone,#doList,#cancelList,#closeList,#emptyImportList');
+    if (!t) return;
+    if (t.dataset.listfix !== undefined) { const it = listState.items[Number(t.dataset.listfix)]; it.use = it.suggest; renderListDialog(); return; }
+    if (t.id === 'listAll' || t.id === 'listNone') { listState.items.forEach((it) => { if (!it.dup) it.check = t.id === 'listAll'; }); renderListDialog(); return; }
+    if (t.id === 'doList') { doListImport(); return; }
+    if (t.id === 'cancelList' || t.id === 'closeList') { $('listDialog').close(); return; }
+    if (t.id === 'emptyImportList') $('listFile').click();
+  });
+
   // ---------- demo copy & full licence ----------
   const LIC = CFG.licence || {};
   const isSample = (p) => String(p.id || '').startsWith('demo-');
@@ -3357,7 +3654,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.2';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.3';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();

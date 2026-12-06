@@ -655,3 +655,28 @@ footer{font-size:13px}
 .si-tag.colour-tag{background:#fff4dc;color:#6b4f12}
 .field-hint{display:block;margin-top:4px;font-size:13px;font-weight:500;color:var(--muted)}
 #quantity{max-width:140px}
+
+/* import my plant list */
+.list-body{padding:0 22px 8px;max-height:min(62vh,640px);overflow:auto}
+.list-summary{font-size:15px;line-height:1.5;margin:4px 0 12px}
+.list-cols{margin:0 0 12px;border:1px solid #cfdcd3;border-radius:12px;padding:10px 14px;background:#fff}
+.list-cols summary{cursor:pointer;font-weight:700;color:var(--green);font-size:14px}
+.list-colgrid{margin-top:10px}
+.list-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:10px}
+.list-tools label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.list-rows{display:flex;flex-direction:column;gap:6px}
+.lrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;border:1px solid #d8e3dc;border-radius:12px;padding:10px 12px;background:#fff}
+.lrow.is-off{opacity:.55;background:#f5f7f5}
+.lrow.is-dup{border-color:#e6c98e}
+.lpick{display:flex;gap:10px;align-items:center;font-size:16px;flex:1 1 220px;min-width:0}
+.lpick input{width:22px;height:22px;flex:0 0 22px}
+.linfo{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}
+.lbadge{border-radius:999px;padding:3px 10px;font-weight:700}
+.lbadge.ok{background:#e3f1e7;color:#1f5a35}
+.lbadge.fix{background:#fff1cc;color:#6b4f12}
+.lbadge.fix .linkbtn{font-size:13px;padding:0 2px;min-height:0}
+.lbadge.new{background:#eef0f5;color:#3b4660}
+.lmeta{color:var(--muted);font-weight:600}
+.ldup{display:flex;gap:6px;align-items:center;font-weight:700;color:#6b4f12}
+.ldup select{min-height:36px;padding:4px 8px}
+.list-tools select{min-height:44px;font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid #b9c8be;background:#fff}
