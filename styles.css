@@ -699,3 +699,24 @@ footer{font-size:13px}
 .backup-help ol{margin:4px 0 6px}
 .btn.wa-btn{background:#127a45;border-color:#127a45;color:#fff;display:inline-flex;align-items:center;gap:8px}
 .btn.wa-btn:hover{background:#0e6338;border-color:#0e6338}
+/* for sale */
+.salebox{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:flex-end}
+.salebox .checkline{flex:1 1 220px}
+#forSaleQty{max-width:140px}
+.smallbtn.salebtn{border-color:#b9c8be}
+.smallbtn.salebtn.on{background:#fff1cc;border-color:#c9a24a;color:#6b4f12;font-weight:800}
+.sale-export{margin-top:14px;padding-top:12px;border-top:1px dashed #cfdcd3}
+.sale-export p{margin:0 0 6px}
+.sale-count{font-size:14px;font-weight:700;color:var(--green)}
+.sale-dialog{width:min(440px,calc(100% - 24px))}
+.sale-body{padding:4px 22px 8px}
+.sale-q{font-size:18px;font-weight:700;margin:6px 0 12px}
+.sale-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.choice-btn{min-height:56px;font:800 18px Inter,system-ui,sans-serif;border-radius:14px;border:2px solid #b9c8be;background:#fff;color:var(--green);cursor:pointer}
+.choice-btn[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.sale-qty{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.sale-qty label{font-weight:700}
+.stepper{display:flex;gap:8px;align-items:stretch}
+.stepper .btn{min-width:56px;font-size:22px;font-weight:800}
+.stepper input{width:90px;text-align:center;font-size:20px;font-weight:700}
+.sale-qty small{color:var(--muted);font-size:14px}

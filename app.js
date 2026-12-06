@@ -207,6 +207,8 @@
     p.favourite = parseBool(p.favourite);
     p.sensitiveLocality = parseBool(p.sensitiveLocality);
     p.quantity = Math.min(999, Math.max(1, parseInt(p.quantity, 10) || 1));
+    p.forSale = parseBool(p.forSale);
+    p.forSaleQty = Math.min(999, Math.max(1, parseInt(p.forSaleQty, 10) || 1));
 
     if (Array.isArray(p.photos)) {
       p.photos = p.photos
@@ -725,6 +727,7 @@
             <button type="button" class="smallbtn" data-edit="${esc(p.id)}">Edit</button>
             ${isPot(p) ? `<button type="button" class="smallbtn flowerbtn" data-flower="${esc(p.id)}">🌸 Flowering today</button>` : ''}
             ${p.status === 'reference' ? `<button type="button" class="smallbtn" data-add-bench="${esc(p.id)}">＋ To collection</button>` : ''}
+            ${isPot(p) ? `<button type="button" class="smallbtn salebtn${p.forSale ? ' on' : ''}" data-sale="${esc(p.id)}">🛒 ${p.forSale ? esc(saleLabel(p)) : esc(L('For sale?', 'Te koop?'))}</button>` : ''}
             <button type="button" class="smallbtn star" data-fav="${esc(p.id)}" aria-label="Toggle favourite">${p.favourite ? '★' : '☆'}</button>
           </div>
         </div>
@@ -744,6 +747,7 @@
         <div class="card-actions">
           ${isPot(p) ? `<button type="button" class="smallbtn flowerbtn" data-flower="${esc(p.id)}" aria-label="Flowering today">🌸</button>` : ''}
           ${p.status === 'reference' ? `<button type="button" class="smallbtn" data-add-bench="${esc(p.id)}">＋ Collect</button>` : ''}
+          ${isPot(p) ? `<button type="button" class="smallbtn salebtn${p.forSale ? ' on' : ''}" data-sale="${esc(p.id)}" aria-label="${esc(L('For sale', 'Te koop'))}">🛒${p.forSale ? ` ×${p.forSaleQty}` : ''}</button>` : ''}
           <button type="button" class="smallbtn" data-edit="${esc(p.id)}">Edit</button>
           <button type="button" class="smallbtn star" data-fav="${esc(p.id)}" aria-label="Toggle favourite">${p.favourite ? '★' : '☆'}</button>
         </div>
@@ -798,6 +802,7 @@
   }
 
   function refreshAll() {
+    if (document.getElementById('saleCount')) renderSaleCount();
     renderLicence();
     renderWelcome();
     renderLastBackup();
@@ -1167,6 +1172,9 @@
     $('acquiredFrom').value = cloneFrom ? 'Own propagation' : (src?.acquiredFrom || '');
     $('quantity').value = cloneFrom ? 1 : (src?.quantity || 1);
     $('colourForm').value = src?.colourForm || '';
+    $('forSale').checked = cloneFrom ? false : Boolean(src?.forSale);
+    $('forSaleQty').value = src?.forSaleQty || 1;
+    $('saleQtyWrap').classList.toggle('hidden', !$('forSale').checked);
     $('colourList').innerHTML = (isAf() ? COLOUR_FORMS_AF : COLOUR_FORMS_EN).map((c) => `<option value="${esc(c)}">`).join('');
     {
       const loc = $('locality'); const v = src?.locality || '';
@@ -1699,7 +1707,7 @@
   const FULL_CSV_COLS = [
     'id', 'plantCode', 'status', 'family', 'genus', 'scientificName', 'author', 'acceptedName',
     'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock', 'dormancy',
-    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
+    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'forSale', 'forSaleQty', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
     'sourceLegality', 'permitNumber', 'citesAppendix', 'sensitiveLocality',
     'lossDate', 'lossCause', 'lossNotes', 'favourite'
   ];
@@ -2683,6 +2691,8 @@
         gps: $('gps').value,
         quantity: $('quantity').value,
         colourForm: $('colourForm').value,
+        forSale: $('forSale').checked,
+        forSaleQty: $('forSaleQty').value,
         notes: $('notes').value,
         lossDate: status === 'deceased' ? $('lossDate').value : '',
         lossCause: status === 'deceased' ? $('lossCause').value : '',
@@ -3444,6 +3454,107 @@
     if (t.id === 'emptyImportList') $('listFile').click();
   });
 
+  // ---------- plants for sale ----------
+  const saleLabel = (p) => L(`For sale ×${p.forSaleQty}`, `Te koop ×${p.forSaleQty}`);
+  const saleState = { id: null, yes: false };
+  function openSaleDialog(id) {
+    const p = state.plants.find((x) => x.id === id);
+    if (!p) return;
+    saleState.id = id;
+    saleState.yes = p.forSale;
+    $('saleName').textContent = p.scientificName + (p.colourForm ? ` — ${p.colourForm}` : '');
+    $('saleQtyInput').value = p.forSaleQty || 1;
+    $('saleHave').textContent = L(`You have ${p.quantity || 1} of this plant.`, `Jy het ${p.quantity || 1} van hierdie plant.`);
+    renderSaleChoice();
+    $('saleDialog').showModal();
+  }
+  function renderSaleChoice() {
+    $('saleYes').setAttribute('aria-pressed', String(saleState.yes));
+    $('saleNo').setAttribute('aria-pressed', String(!saleState.yes));
+    $('saleQtyRow').classList.toggle('hidden', !saleState.yes);
+  }
+  async function saveSaleDialog() {
+    const p = state.plants.find((x) => x.id === saleState.id);
+    if (!p) return;
+    const qty = Math.min(999, Math.max(1, parseInt($('saleQtyInput').value, 10) || 1));
+    const updated = normalizePlant({ ...p, forSale: saleState.yes, forSaleQty: qty });
+    await savePlant(updated);
+    state.plants = state.plants.map((x) => (x.id === updated.id ? updated : x));
+    $('saleDialog').close();
+    refreshAll();
+    showToast(saleState.yes
+      ? L(`${p.scientificName}: ${qty} for sale.`, `${p.scientificName}: ${qty} te koop.`)
+      : L(`${p.scientificName} is no longer for sale.`, `${p.scientificName} is nie meer te koop nie.`));
+  }
+  function renderSaleCount() {
+    const list = state.plants.filter((p) => p.forSale && p.status !== 'deceased');
+    const n = list.reduce((s, p) => s + (p.forSaleQty || 1), 0);
+    $('saleCount').textContent = list.length
+      ? L(`${list.length} plant${list.length === 1 ? '' : 's'} marked for sale (${n} in total).`, `${list.length} ${list.length === 1 ? 'plant' : 'plante'} gemerk as te koop (${n} altesaam).`)
+      : L('No plants marked for sale yet. Tap 🛒 For sale? on a plant card.', 'Nog geen plante as te koop gemerk nie. Tik op 🛒 Te koop? op ’n plantkaart.');
+    $('exportSale').disabled = !list.length;
+  }
+  function exportSaleList() {
+    const list = state.plants.filter((p) => p.forSale && p.status !== 'deceased');
+    if (!list.length) { showNotice(L('No plants are marked for sale yet.', 'Nog geen plante is as te koop gemerk nie.')); return; }
+    const af = isAf();
+    const byGenus = new Map();
+    list.forEach((p) => {
+      const g = p.genus || deriveGenus(p.scientificName);
+      if (!byGenus.has(g)) byGenus.set(g, []);
+      byGenus.get(g).push(p);
+    });
+    const groups = [...byGenus.entries()].sort((x, y) => x[0].localeCompare(y[0]));
+    const total = list.reduce((s, p) => s + (p.forSaleQty || 1), 0);
+    const body = [
+      wPara([{ text: af ? 'Plante te koop' : 'Plants for sale', bold: true, size: 40, color: '183D32' }], { spaceAfter: 60 }),
+      wPara([{ text: `${state.ownerName ? (af ? `Van ${state.ownerName} · ` : `From ${state.ownerName} · `) : ''}${af ? `${list.length} ${list.length === 1 ? 'soort' : 'soorte'}, ${total} ${total === 1 ? 'plant' : 'plante'} altesaam` : `${list.length} kind${list.length === 1 ? '' : 's'}, ${total} plant${total === 1 ? '' : 's'} in total`} · ${fmtDate(todayISO())}`, size: 20, color: '68766F' }], { spaceAfter: trialLocked() ? 60 : 240 })
+    ];
+    if (trialLocked()) body.push(wPara([{ text: af ? 'DEMO-KOPIE — gemaak met die demo-weergawe van Stapeliad-versamelaar' : 'DEMO COPY — made with the demo version of Stapeliad Collector', bold: true, size: 18, color: '9A7A2A' }], { spaceAfter: 240 }));
+    groups.forEach(([genus, plants]) => {
+      body.push(wPara([{ text: genus, bold: true, italic: true, size: 26, color: '183D32' }], { spaceBefore: 200, spaceAfter: 60, keepNext: true }));
+      plants.sort((x, y) => x.scientificName.localeCompare(y.scientificName) || String(x.colourForm || '').localeCompare(String(y.colourForm || '')))
+        .forEach((p) => {
+          const runs = nameRuns(p.scientificName);
+          if (p.colourForm) runs.push({ text: ` — ${p.colourForm}`, size: 22 });
+          runs.push({ text: `   ${p.forSaleQty || 1} ${af ? 'beskikbaar' : 'available'}`, bold: true, size: 22, color: '183D32' });
+          body.push(wPara(runs, { spaceAfter: 20, indent: 360 }));
+        });
+    });
+    body.push(wPara([{ text: af ? 'Pryse, afhaal en pos: kontak die verkoper.' : 'Prices, collection and postage: please contact the seller.', italic: true, size: 20, color: '68766F' }], { spaceBefore: 360 }));
+    if (state.license) body.push(wPara([{ text: `${af ? 'Stapeliad-versamelaar · Gelisensieer aan' : 'Stapeliad Collector · Licensed to'} ${state.license.name}`, italic: true, size: 18, color: '68766F' }], { spaceBefore: 120 }));
+    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+    const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+    const blob = zipStore([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: 'word/document.xml', data: doc }], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${af ? 'plante-te-koop' : 'plants-for-sale'}-${todayISO()}.docx`;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showNotice(L(`Plants for sale exported as a Word document: ${list.length} kinds, ${total} plants.`, `Plante te koop as ’n Word-dokument uitgevoer: ${list.length} soorte, ${total} plante.`));
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-sale],#saleYes,#saleNo,#saleMinus,#salePlus,#saleSave,#saleCancel,#saleClose,#exportSale');
+    if (!t) return;
+    if (t.dataset.sale) { openSaleDialog(t.dataset.sale); return; }
+    if (t.id === 'saleYes' || t.id === 'saleNo') { saleState.yes = t.id === 'saleYes'; renderSaleChoice(); return; }
+    if (t.id === 'saleMinus' || t.id === 'salePlus') {
+      const v = (parseInt($('saleQtyInput').value, 10) || 1) + (t.id === 'salePlus' ? 1 : -1);
+      $('saleQtyInput').value = Math.min(999, Math.max(1, v)); return;
+    }
+    if (t.id === 'saleSave') { saveSaleDialog(); return; }
+    if (t.id === 'saleCancel' || t.id === 'saleClose') { $('saleDialog').close(); return; }
+    if (t.id === 'exportSale') exportSaleList();
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'forSale') $('saleQtyWrap').classList.toggle('hidden', !e.target.checked);
+  });
+
   // ---------- demo copy & full licence ----------
   const LIC = CFG.licence || {};
   const isSample = (p) => String(p.id || '').startsWith('demo-');
@@ -3871,7 +3982,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.6';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.7';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();

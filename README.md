@@ -1,6 +1,15 @@
-# Stapeliad Collector — Version 1.6.6
+# Stapeliad Collector — Version 1.6.7
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.7 — plants for sale
+- **🛒 For sale? button on every plant card.** Tap it, choose **Yes** or **No**, and set **how many** are for sale with − / +. The button then shows e.g. *🛒 For sale ×2*. The same choice is in the plant form (*🛒 For sale* and *How many for sale?*).
+- **Export plants for sale (Word)** in *Share a plant list*: a Word document titled *Plants for sale* (Afrikaans: *Plante te koop*) with only the plants marked for sale, grouped by genus, with colour form and how many are available. Each colour form is listed separately. No prices are included — agree them with each buyer.
+- For-sale choices are kept in backups and the Excel table.
+
+---
+
+# Version 1.6.6 notes
 
 ## What's new in v1.6.6 — moving backups with WhatsApp
 - **New backup help:** *How do I move my backup between my phone and PC? (WhatsApp)* — short steps for phone → PC and PC → phone using WhatsApp's **Message yourself** chat (with the extra iPhone *Save to Files* step). Also in **Quick help**: *Move my plants between phone and PC?*

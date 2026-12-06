@@ -276,6 +276,11 @@
         <p data-i18n="shareIntro">A Word document with <strong>only genus and species names</strong>, grouped by genus — for other collectors or trading lists. No plant codes, localities, notes, permits or photos are included.</p>
         <label class="checkbox-row"><input type="checkbox" id="shareCollectionOnly" checked> Only plants in my collection (skip wishlist and losses)</label>
         <button type="button" id="exportShare" class="btn secondary">Export plant list (Word)</button>
+        <div class="sale-export">
+          <p data-i18n="saleExportIntro"><strong>🛒 Plants for sale</strong> — a Word document with only the plants you marked <em>For sale</em>, how many of each, and their colour form.</p>
+          <p class="sale-count" id="saleCount"></p>
+          <button type="button" id="exportSale" class="btn secondary">Export plants for sale (Word)</button>
+        </div>
       </div>
     </article>
     <article class="manage-card resource-card">
@@ -442,6 +447,10 @@
         </label>
 
         <label>How many plants of this one?<input id="quantity" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
+        <div class="salebox">
+          <label class="checkline"><span><input type="checkbox" id="forSale"> <strong>🛒 For sale</strong></span><small>Puts this plant on your “Plants for sale” list.</small></label>
+          <label id="saleQtyWrap" class="hidden">How many for sale?<input id="forSaleQty" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
+        </div>
         <label class="wide">Colour variation / form <small>(optional)</small><input id="colourForm" list="colourList" placeholder="e.g. yellow form, dark maroon, heavily spotted" autocomplete="off"><datalist id="colourList"></datalist>
           <small class="field-hint">Some stapeliads differ in colour or markings depending on where they come from. Have the same plant in another colour? Save this one, then add the plant again with the other colour.</small>
         </label>
@@ -878,6 +887,33 @@
     <span></span>
     <button type="button" id="cancelList" class="btn secondary">Cancel</button>
     <button type="button" id="doList" class="btn primary">Add plants</button>
+  </div>
+</dialog>
+<dialog id="saleDialog" class="sale-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">FOR SALE</p><h2 id="saleName">Plant</h2></div>
+    <button type="button" class="close" id="saleClose" aria-label="Close">×</button>
+  </div>
+  <div class="sale-body">
+    <p class="sale-q">Is this plant for sale?</p>
+    <div class="sale-choice">
+      <button type="button" id="saleYes" class="choice-btn" aria-pressed="false">Yes</button>
+      <button type="button" id="saleNo" class="choice-btn" aria-pressed="true">No</button>
+    </div>
+    <div id="saleQtyRow" class="sale-qty hidden">
+      <label for="saleQtyInput">How many for sale?</label>
+      <div class="stepper">
+        <button type="button" id="saleMinus" class="btn secondary" aria-label="One less">−</button>
+        <input id="saleQtyInput" type="number" min="1" max="999" inputmode="numeric" value="1">
+        <button type="button" id="salePlus" class="btn secondary" aria-label="One more">+</button>
+      </div>
+      <small id="saleHave"></small>
+    </div>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="saleCancel" class="btn secondary">Cancel</button>
+    <button type="button" id="saleSave" class="btn primary">Save</button>
   </div>
 </dialog>
 <dialog id="productDialog" class="wide-dialog">
