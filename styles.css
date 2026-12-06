@@ -697,3 +697,5 @@ footer{font-size:13px}
 .backup-help .wa-head{margin:12px 0 2px;font-weight:800;color:var(--green)}
 .backup-help .wa-tip{margin:8px 0;font-size:14px;color:#33413a}
 .backup-help ol{margin:4px 0 6px}
+.btn.wa-btn{background:#127a45;border-color:#127a45;color:#fff;display:inline-flex;align-items:center;gap:8px}
+.btn.wa-btn:hover{background:#0e6338;border-color:#0e6338}

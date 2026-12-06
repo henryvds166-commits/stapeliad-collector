@@ -212,6 +212,7 @@
         <p class="last-backup" id="lastBackupText">No backup made yet.</p>
         <div class="btn-row">
           <button type="button" id="exportData" class="btn primary">💾 Back up now</button>
+          <button type="button" id="sendWhatsApp" class="btn wa-btn"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"></path></svg><span>Send backup to WhatsApp</span></button>
           <label class="btn secondary filebutton">↺ Restore from a backup<input id="restoreFile" type="file"></label>
         </div>
         <details class="backup-help">
@@ -219,13 +220,13 @@
           <div data-i18n="backupHelpWa"><p class="wa-tip">Use WhatsApp’s <strong>Message yourself</strong> chat — the one with your own name at the top of your chat list.</p>
           <p class="wa-head">📱 ➜ 💻 Phone to PC</p>
           <ol>
-            <li>Tap <strong>💾 Back up now</strong>. Choose <strong>WhatsApp</strong>, then <strong>Message yourself</strong>, and send.</li>
+            <li>Tap <strong>Send backup to WhatsApp</strong>. In the menu, choose <strong>WhatsApp</strong>, then <strong>Message yourself</strong>, and send.</li>
             <li>On the PC, open WhatsApp, open <strong>Message yourself</strong> and click the file to download it. Keep it in a folder such as <em>Documents › Stapeliad backups</em>.</li>
           </ol>
           <p class="wa-head">💻 ➜ 📱 PC to phone</p>
           <ol>
-            <li>In the app on the PC, click <strong>💾 Back up now</strong> — the file goes to <em>Downloads</em>.</li>
-            <li>In WhatsApp on the PC, open <strong>Message yourself</strong>, click 📎 › <strong>Document</strong>, choose the backup file and send.</li>
+            <li>In the app on the PC, click <strong>Send backup to WhatsApp</strong>. Choose WhatsApp if a menu opens; otherwise the file is saved to <em>Downloads</em> and WhatsApp opens for you.</li>
+            <li>In WhatsApp, open <strong>Message yourself</strong>, click 📎 › <strong>Document</strong>, choose the backup file and send (skip this if you already sent it from the menu).</li>
             <li>On the phone, open WhatsApp and tap the file once so it downloads. <em>iPhone:</em> then tap <strong>Share › Save to Files</strong>.</li>
             <li>In the app, tap <strong>↺ Restore from a backup</strong> and choose the file (Android: <em>Recent</em> or <em>WhatsApp Documents</em>; iPhone: <em>Files</em>).</li>
           </ol>

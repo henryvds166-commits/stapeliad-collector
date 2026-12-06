@@ -1828,8 +1828,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function exportJSON() {
-    const payload = {
+  function backupPayload() {
+    return {
       format: 'stapeliads-offline-explorer',
       version: 4,
       appVersion: '1.6',
@@ -1841,6 +1841,45 @@
       products: state.products,
       licence: state.license ? { code: state.license.code } : null
     };
+  }
+
+  async function backupDone() {
+    await saveMeta('lastBackupAt', Date.now());
+    $('backupBanner').classList.add('hidden');
+    await renderLastBackup();
+  }
+
+  async function sendBackupWhatsApp() {
+    const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
+    const json = JSON.stringify(backupPayload());
+    const tw = (en, af) => (window.I18N && window.I18N.lang === 'af' ? af : en);
+    let file = null;
+    try { file = new File([json], fileName, { type: 'application/json' }); } catch (_) { file = null; }
+    if (file && navigator.canShare && navigator.share) {
+      let ok = false;
+      try { ok = navigator.canShare({ files: [file] }); } catch (_) { ok = false; }
+      if (ok) {
+        showNotice(tw('In the menu that opens, choose WhatsApp, then Message yourself, and send.', 'Kies in die lys wat oopmaak WhatsApp, dan Message yourself, en stuur.'));
+        try {
+          await navigator.share({ files: [file], title: 'Stapeliad Collector backup' });
+          await backupDone();
+          showNotice(tw('Backup sent. On your other device, open WhatsApp › Message yourself and download the file. To restore it, tap Restore from a backup.', 'Rugsteun gestuur. Maak WhatsApp › Message yourself op jou ander toestel oop en laai die lêer af. Tik op Herstel uit \'n rugsteun om dit terug te sit.'));
+        } catch (err) {
+          if (err && err.name === 'AbortError') showNotice(tw('Backup not sent. Tap Send backup to WhatsApp again when you are ready.', 'Rugsteun nie gestuur nie. Tik weer op Stuur rugsteun na WhatsApp wanneer jy gereed is.'));
+          else showNotice(tw('The share menu could not open. Use Back up now and attach the file in WhatsApp yourself.', 'Die deel-lys kon nie oopmaak nie. Gebruik Maak nou rugsteun en heg die lêer self in WhatsApp aan.'));
+        }
+        return;
+      }
+    }
+    // No share menu (most PCs): save the file, then open WhatsApp Web so it can be attached.
+    downloadFile(fileName, json, 'application/json');
+    await backupDone();
+    window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+    showNotice(tw(`Your backup (${fileName}) is in Downloads. In WhatsApp, open Message yourself, click 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads. Maak in WhatsApp Message yourself oop, klik op 📎 › Document en kies die lêer.`));
+  }
+
+  async function exportJSON() {
+    const payload = backupPayload();
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
     const json = JSON.stringify(payload);
     let done = false;
@@ -2902,6 +2941,7 @@
 
     $('cleanupTaxonomy').addEventListener('click', runTaxonomyCleanup);
     $('exportData').addEventListener('click', exportJSON);
+    $('sendWhatsApp').addEventListener('click', sendBackupWhatsApp);
     $('exportCsv').addEventListener('click', () => {
       downloadFile(`stapeliad-collector-plant-table-${todayISO()}.csv`, toCSV(state.plants.map((p) => (p.sensitiveLocality ? { ...p, gps: '' } : p)), FULL_CSV_COLS), 'text/csv;charset=utf-8');
       showNotice('Plant table saved for Excel. It has no photos — use Back up now for a full backup.');
