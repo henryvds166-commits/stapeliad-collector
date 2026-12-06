@@ -684,3 +684,13 @@ footer{font-size:13px}
 .lthumb.broken{background:#f3efe6 repeating-linear-gradient(45deg,#f3efe6 0 6px,#ebe4d3 6px 12px)}
 .list-tools .list-photos{flex-direction:row;align-items:center;font-weight:700}
 .list-tools .list-photos input{width:22px;height:22px}
+/* quick help */
+.help-item{border:1px solid #cfdcd3;border-radius:12px;background:#fff;margin:8px 0;overflow:hidden}
+.help-item>summary{cursor:pointer;list-style:none;padding:12px 14px;min-height:44px;box-sizing:border-box;font-weight:700;color:var(--green);display:flex;gap:10px;align-items:center;font-size:15px}
+.help-item>summary::-webkit-details-marker{display:none}
+.help-item>summary::before{content:'▸';color:var(--green2)}
+.help-item[open]>summary::before{content:'▾'}
+.help-item[open]>summary{background:var(--mint)}
+.help-item>div{padding:4px 16px 12px;font-size:15px;line-height:1.5}
+.help-item ol{margin:6px 0;padding-left:22px}
+.help-item li{margin:4px 0}

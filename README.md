@@ -5,6 +5,7 @@
 ## What's new in v1.6.5 — smaller imported photos
 - Photos brought in from an Excel list are now made **900 pixels** on the longest side (was 1200), however big the original is (e.g. a 3.7 MB photo). They still look sharp on a phone and take far less space: a 295-plant list with 230 photos went from a 114 MB backup to 71 MB.
 - Photos you take or add yourself in the app are unchanged. The size can be changed in `config.js` (`importPhotoDimension`).
+- **Quick help** card (Backup & sharing): how to add the same plant in different colours (e.g. a red and a yellow *Echidnopsis archeri*) and when to use *How many plants of this one?* instead. The colour field in the plant form has the same tip.
 
 ---
 

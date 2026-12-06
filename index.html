@@ -235,6 +235,26 @@
         <small class="field-hint">Works with Excel (.xlsx) and CSV files. Put each plant on its own row, with headings such as Name, Number, Colour and Locality in the first row.</small>
       </div>
     </article>
+    <article class="manage-card help-card">
+      <div class="manage-icon">❓</div>
+      <div>
+        <h3>Quick help</h3>
+        <details class="help-item">
+          <summary>Same plant in different colours?</summary>
+          <div data-i18n="helpColours"><p>For example a <strong>red</strong> and a <strong>yellow</strong> <em>Echidnopsis archeri</em>. Add each colour as its own plant:</p>
+          <ol>
+            <li>Tap <strong>Add plant</strong> and choose the plant from the list.</li>
+            <li>Under <strong>Colour variation / form</strong>, type or pick the colour, e.g. <em>Red form</em>. Tap <strong>Save record</strong>.</li>
+            <li>Tap <strong>Add plant</strong> again, choose the same plant, and this time pick <em>Yellow form</em>.</li>
+          </ol>
+          <p>Each colour then gets its own photos, flowering dates, locality, notes and label code (for example ECH-ARC-0001 and ECH-ARC-0002), and the colour shows on its card with 🎨.</p></div>
+        </details>
+        <details class="help-item">
+          <summary>More than one pot of the same plant?</summary>
+          <div data-i18n="helpPots"><p>If the pots are the same plant and the same colour, keep <strong>one record</strong> and fill in <strong>How many plants of this one?</strong> — the card shows 🪴 ×3 and the Plants count on the home screen adds them up. Use a separate record only when you want to keep separate photos, notes or labels for a pot.</p></div>
+        </details>
+      </div>
+    </article>
     <article class="manage-card share-card">
       <div class="manage-icon">📄</div>
       <div>
@@ -409,7 +429,7 @@
 
         <label>How many plants of this one?<input id="quantity" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
         <label class="wide">Colour variation / form <small>(optional)</small><input id="colourForm" list="colourList" placeholder="e.g. yellow form, dark maroon, heavily spotted" autocomplete="off"><datalist id="colourList"></datalist>
-          <small class="field-hint">Some stapeliads differ in colour or markings depending on where they come from.</small>
+          <small class="field-hint">Some stapeliads differ in colour or markings depending on where they come from. Have the same plant in another colour? Save this one, then add the plant again with the other colour.</small>
         </label>
         <div class="wide lossbox hidden" id="lossBox">
           <div class="subgrid">
