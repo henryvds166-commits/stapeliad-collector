@@ -212,15 +212,24 @@
         <p class="last-backup" id="lastBackupText">No backup made yet.</p>
         <div class="btn-row">
           <button type="button" id="exportData" class="btn primary">💾 Back up now</button>
-          <label class="btn secondary filebutton">↺ Restore from a backup<input id="restoreFile" type="file" accept=".json,application/json"></label>
+          <label class="btn secondary filebutton">↺ Restore from a backup<input id="restoreFile" type="file"></label>
         </div>
         <details class="backup-help">
-          <summary>How do I get my backup onto my PC?</summary>
+          <summary>How do I move my backup between my phone and PC? (WhatsApp)</summary>
+          <div data-i18n="backupHelpWa"><p class="wa-tip">Use WhatsApp’s <strong>Message yourself</strong> chat — the one with your own name at the top of your chat list.</p>
+          <p class="wa-head">📱 ➜ 💻 Phone to PC</p>
           <ol>
-            <li data-i18n="backupStep1">Tap <strong>Back up now</strong>. On most phones a share menu opens: choose <em>Email</em>, <em>WhatsApp</em>, <em>Google Drive</em> or <em>OneDrive</em> and send it to yourself. If no menu opens, the file is saved in your phone’s <em>Downloads</em>.</li>
-            <li data-i18n="backupStep2">On your PC, save the file (it is called <code>stapeliad-collector-backup-…json</code>) in a folder such as <em>Documents › Stapeliad backups</em>. Keep the latest few.</li>
-            <li data-i18n="backupStep3">To restore on a new phone or on your PC, open the app, tap <strong>Restore from a backup</strong> and choose the file. Restoring adds and updates plants; it never deletes anything.</li>
+            <li>Tap <strong>💾 Back up now</strong>. Choose <strong>WhatsApp</strong>, then <strong>Message yourself</strong>, and send.</li>
+            <li>On the PC, open WhatsApp, open <strong>Message yourself</strong> and click the file to download it. Keep it in a folder such as <em>Documents › Stapeliad backups</em>.</li>
           </ol>
+          <p class="wa-head">💻 ➜ 📱 PC to phone</p>
+          <ol>
+            <li>In the app on the PC, click <strong>💾 Back up now</strong> — the file goes to <em>Downloads</em>.</li>
+            <li>In WhatsApp on the PC, open <strong>Message yourself</strong>, click 📎 › <strong>Document</strong>, choose the backup file and send.</li>
+            <li>On the phone, open WhatsApp and tap the file once so it downloads. <em>iPhone:</em> then tap <strong>Share › Save to Files</strong>.</li>
+            <li>In the app, tap <strong>↺ Restore from a backup</strong> and choose the file (Android: <em>Recent</em> or <em>WhatsApp Documents</em>; iPhone: <em>Files</em>).</li>
+          </ol>
+          <p class="wa-tip">Restoring only adds and updates plants — it never deletes anything. Big backups with many photos are fine: WhatsApp takes documents up to 2 GB.</p></div>
         </details>
         <button type="button" id="exportCsv" class="linkbtn">Download a plant table for Excel (.csv)</button>
         <span class="storage-label" id="storageInfo">Stored on this device</span>
@@ -252,6 +261,10 @@
         <details class="help-item">
           <summary>More than one pot of the same plant?</summary>
           <div data-i18n="helpPots"><p>If the pots are the same plant and the same colour, keep <strong>one record</strong> and fill in <strong>How many plants of this one?</strong> — the card shows 🪴 ×3 and the Plants count on the home screen adds them up. Use a separate record only when you want to keep separate photos, notes or labels for a pot.</p></div>
+        </details>
+        <details class="help-item">
+          <summary>Move my plants between phone and PC?</summary>
+          <div><p data-i18n="helpWaShort">Make a backup and send it to yourself on WhatsApp (<strong>Message yourself</strong>), then restore it on the other device. Step-by-step: <strong>Backup &amp; restore › How do I move my backup between my phone and PC?</strong></p></div>
         </details>
       </div>
     </article>

@@ -1,6 +1,15 @@
-# Stapeliad Collector — Version 1.6.5
+# Stapeliad Collector — Version 1.6.6
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.6 — moving backups with WhatsApp
+- **New backup help:** *How do I move my backup between my phone and PC? (WhatsApp)* — short steps for phone → PC and PC → phone using WhatsApp's **Message yourself** chat (with the extra iPhone *Save to Files* step). Also in **Quick help**: *Move my plants between phone and PC?*
+- **Restore always finds the file:** *Restore from a backup* now lists every file, so a backup received through WhatsApp is never greyed out on Android — even if WhatsApp renamed it or dropped the .json ending. Choosing a file that is not a backup gives a clear message instead of an error.
+- Backups are saved without extra spacing (slightly smaller; photos are still most of the size).
+
+---
+
+# Version 1.6.5 notes
 
 ## What's new in v1.6.5 — smaller imported photos
 - Photos brought in from an Excel list are now made **900 pixels** on the longest side (was 1200), however big the original is (e.g. a 3.7 MB photo). They still look sharp on a phone and take far less space: a 295-plant list with 230 photos went from a 114 MB backup to 71 MB.

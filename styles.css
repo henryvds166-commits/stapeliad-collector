@@ -694,3 +694,6 @@ footer{font-size:13px}
 .help-item>div{padding:4px 16px 12px;font-size:15px;line-height:1.5}
 .help-item ol{margin:6px 0;padding-left:22px}
 .help-item li{margin:4px 0}
+.backup-help .wa-head{margin:12px 0 2px;font-weight:800;color:var(--green)}
+.backup-help .wa-tip{margin:8px 0;font-size:14px;color:#33413a}
+.backup-help ol{margin:4px 0 6px}

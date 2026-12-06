@@ -1842,7 +1842,7 @@
       licence: state.license ? { code: state.license.code } : null
     };
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
-    const json = JSON.stringify(payload, null, 2);
+    const json = JSON.stringify(payload);
     let done = false;
     const onPhone = window.matchMedia?.('(pointer: coarse)').matches;
     if (onPhone && typeof File === 'function' && navigator.canShare) {
@@ -2399,7 +2399,14 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        await importPayload(await file.text(), file.name);
+        const text = await file.text();
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch (_) { parsed = null; }
+        if (!parsed || !(Array.isArray(parsed) || Array.isArray(parsed.plants))) {
+          showNotice(tr('That file is not a Stapeliad Collector backup. Choose the file whose name starts with stapeliad-collector-backup (for example from WhatsApp Documents or Downloads).'));
+          return;
+        }
+        await importPayload(text, 'backup.json');
         showNotice(`Backup restored from ${file.name}. Plants were added or updated; nothing was deleted.`);
       } catch (err) {
         showNotice(`Could not restore that file: ${err.message}. Choose a stapeliad-collector-backup….json file.`);
@@ -3815,7 +3822,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.5';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.6';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();
