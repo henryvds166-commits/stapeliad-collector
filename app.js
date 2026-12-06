@@ -3493,6 +3493,7 @@
       ? L(`${list.length} plant${list.length === 1 ? '' : 's'} marked for sale (${n} in total).`, `${list.length} ${list.length === 1 ? 'plant' : 'plante'} gemerk as te koop (${n} altesaam).`)
       : L('No plants marked for sale yet. Tap 🛒 For sale? on a plant card.', 'Nog geen plante as te koop gemerk nie. Tik op 🛒 Te koop? op ’n plantkaart.');
     $('exportSale').disabled = !list.length;
+    $('sendSaleWa').disabled = !list.length;
   }
   function exportSaleList() {
     const list = state.plants.filter((p) => p.forSale && p.status !== 'deceased');
@@ -3538,8 +3539,54 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showNotice(L(`Plants for sale exported as a Word document: ${list.length} kinds, ${total} plants.`, `Plante te koop as ’n Word-dokument uitgevoer: ${list.length} soorte, ${total} plante.`));
   }
+  // The sale list as a WhatsApp message (WhatsApp formatting: *bold*, _italic_).
+  function saleListText() {
+    const list = state.plants.filter((p) => p.forSale && p.status !== 'deceased');
+    const af = isAf();
+    const byGenus = new Map();
+    list.forEach((p) => {
+      const g = p.genus || deriveGenus(p.scientificName);
+      if (!byGenus.has(g)) byGenus.set(g, []);
+      byGenus.get(g).push(p);
+    });
+    const total = list.reduce((s, p) => s + (p.forSaleQty || 1), 0);
+    const lines = [];
+    const who = (state.ownerName || '').trim();
+    const possessive = who ? (af ? `${who} se` : (/s$/i.test(who) ? `${who}’` : `${who}’s`)) : '';
+    lines.push(who
+      ? `🌵 *${af ? `Stapeliads – ${possessive} plante te koop` : `Stapeliads – ${possessive} plants for sale`}*`
+      : `🌵 *${af ? 'Stapeliads te koop' : 'Stapeliads for sale'}*`);
+    lines.push(`${fmtDate(todayISO())} · ${af ? `${total} ${total === 1 ? 'plant' : 'plante'}` : `${total} plant${total === 1 ? '' : 's'}`}`);
+    [...byGenus.entries()].sort((x, y) => x[0].localeCompare(y[0])).forEach(([genus, plants]) => {
+      lines.push('');
+      lines.push(`*${genus}*`);
+      plants.sort((x, y) => x.scientificName.localeCompare(y.scientificName) || String(x.colourForm || '').localeCompare(String(y.colourForm || '')))
+        .forEach((p) => lines.push(`• _${p.scientificName}_${p.colourForm ? ` – ${p.colourForm}` : ''}: ${p.forSaleQty || 1} ${af ? 'beskikbaar' : 'available'}`));
+    });
+    lines.push('');
+    lines.push(af ? 'Pryse, afhaal en pos: stuur vir my ’n boodskap.' : 'Prices, collection and postage: send me a message.');
+    if (trialLocked()) lines.push(af ? '(Gemaak met die demo van Stapeliad-versamelaar)' : '(Made with the demo of Stapeliad Collector)');
+    return { text: lines.join('\n'), count: list.length };
+  }
+  async function sendSaleWhatsApp() {
+    const { text, count } = saleListText();
+    if (!count) { showNotice(L('No plants are marked for sale yet.', 'Nog geen plante is as te koop gemerk nie.')); return; }
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    if (url.length <= 7000) {
+      window.open(url, '_blank', 'noopener');
+      showNotice(L('WhatsApp opens with your sale list ready. Choose a chat or group and tap send.', 'WhatsApp maak oop met jou verkooplys gereed. Kies ’n klets of groep en tik op stuur.'));
+      return;
+    }
+    // Very long lists: copy the text, then open WhatsApp so it can be pasted.
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch (_) { copied = false; }
+    window.open('https://wa.me/', '_blank', 'noopener');
+    showNotice(copied
+      ? L('Your sale list is long, so it was copied. In WhatsApp, open a chat or group, press and hold in the message box and tap Paste.', 'Jou verkooplys is lank, so dit is gekopieer. Maak in WhatsApp ’n klets of groep oop, druk en hou in die boodskapblokkie en tik op Paste/Plak.')
+      : L('Your sale list is too long to send in one go. Use Export plants for sale (Word) and send the document instead.', 'Jou verkooplys is te lank om in een keer te stuur. Gebruik Voer plante te koop uit (Word) en stuur eerder die dokument.'));
+  }
   document.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-sale],#saleYes,#saleNo,#saleMinus,#salePlus,#saleSave,#saleCancel,#saleClose,#exportSale');
+    const t = e.target.closest && e.target.closest('[data-sale],#saleYes,#saleNo,#saleMinus,#salePlus,#saleSave,#saleCancel,#saleClose,#exportSale,#sendSaleWa');
     if (!t) return;
     if (t.dataset.sale) { openSaleDialog(t.dataset.sale); return; }
     if (t.id === 'saleYes' || t.id === 'saleNo') { saleState.yes = t.id === 'saleYes'; renderSaleChoice(); return; }
@@ -3550,6 +3597,7 @@
     if (t.id === 'saleSave') { saveSaleDialog(); return; }
     if (t.id === 'saleCancel' || t.id === 'saleClose') { $('saleDialog').close(); return; }
     if (t.id === 'exportSale') exportSaleList();
+    if (t.id === 'sendSaleWa') sendSaleWhatsApp();
   });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'forSale') $('saleQtyWrap').classList.toggle('hidden', !e.target.checked);

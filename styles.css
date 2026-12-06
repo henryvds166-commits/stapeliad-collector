@@ -720,3 +720,4 @@ footer{font-size:13px}
 .stepper .btn{min-width:56px;font-size:22px;font-weight:800}
 .stepper input{width:90px;text-align:center;font-size:20px;font-weight:700}
 .sale-qty small{color:var(--muted);font-size:14px}
+.btn.wa-btn:disabled{opacity:.5;cursor:default}

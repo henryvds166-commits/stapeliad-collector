@@ -374,6 +374,7 @@
     'Yes': 'Ja',
     'No': 'Nee',
     'Export plants for sale (Word)': 'Voer plante te koop uit (Word)',
+    'Send sale list to WhatsApp': 'Stuur verkooplys na WhatsApp',
     'How many plants of this one?': 'Hoeveel plante van hierdie een?',
     'Colour variation / form': 'Kleurvariasie / vorm',
     'e.g. yellow form, dark maroon, heavily spotted': 'bv. geel vorm, donker maroen, swaar gespikkel',

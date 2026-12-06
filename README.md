@@ -5,6 +5,7 @@
 ## What's new in v1.6.7 — plants for sale
 - **🛒 For sale? button on every plant card.** Tap it, choose **Yes** or **No**, and set **how many** are for sale with − / +. The button then shows e.g. *🛒 For sale ×2*. The same choice is in the plant form (*🛒 For sale* and *How many for sale?*).
 - **Export plants for sale (Word)** in *Share a plant list*: a Word document titled *Plants for sale* (Afrikaans: *Plante te koop*) with only the plants marked for sale, grouped by genus, with colour form and how many are available. Each colour form is listed separately. No prices are included — agree them with each buyer.
+- **Send sale list to WhatsApp** (green button next to the Word export): opens WhatsApp with the sale list ready as a message — genus in bold, names in italics, colour form and how many are available. Choose a chat or buyers' group and send. Very long lists are copied so they can be pasted. The heading uses your name from *Add your name*, e.g. *Stapeliads – Henry's plants for sale* (Afrikaans: *… se plante te koop*).
 - For-sale choices are kept in backups and the Excel table.
 
 ---
