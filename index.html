@@ -833,8 +833,10 @@
       <div class="formgrid flat list-colgrid" id="listColGrid"></div>
     </details>
     <div class="list-tools">
+      <label id="listSheetWrap" class="hidden">Sheet <select id="listSheet"></select></label>
       <label>Add them as <select id="listStatus"><option value="collection">In my collection</option><option value="reference">Wishlist (I don’t have it yet)</option></select></label>
-      <span class="btn-row"><button type="button" id="listAll" class="smallbtn">Tick all</button><button type="button" id="listNone" class="smallbtn">Untick all</button></span>
+      <label id="listPhotosWrap" class="checkbox-row list-photos hidden"><input type="checkbox" id="listPhotos" checked> <span id="listPhotosText">Also add the photos</span></label>
+      <span class="btn-row"><button type="button" id="listFixAll" class="smallbtn hidden">Use all suggested spellings</button><button type="button" id="listAll" class="smallbtn">Tick all</button><button type="button" id="listNone" class="smallbtn">Untick all</button></span>
     </div>
     <div id="listRows" class="list-rows"></div>
   </div>

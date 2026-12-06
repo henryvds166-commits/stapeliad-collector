@@ -680,3 +680,7 @@ footer{font-size:13px}
 .ldup{display:flex;gap:6px;align-items:center;font-weight:700;color:#6b4f12}
 .ldup select{min-height:36px;padding:4px 8px}
 .list-tools select{min-height:44px;font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid #b9c8be;background:#fff}
+.lthumb{width:56px;height:56px;flex:0 0 56px;border-radius:10px;object-fit:cover;background:#e9f1eb;border:1px solid #d8e3dc}
+.lthumb.broken{background:#f3efe6 repeating-linear-gradient(45deg,#f3efe6 0 6px,#ebe4d3 6px 12px)}
+.list-tools .list-photos{flex-direction:row;align-items:center;font-weight:700}
+.list-tools .list-photos input{width:22px;height:22px}

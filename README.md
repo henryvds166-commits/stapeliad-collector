@@ -1,6 +1,19 @@
-# Stapeliad Collector — Version 1.6.3
+# Stapeliad Collector — Version 1.6.4
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.4 — import Excel lists with photos
+- **Photos come across from Excel.** *Import my plant list* now also reads the pictures in an Excel (.xlsx) file — both pictures placed inside cells ("Place in Cell") and pictures floating over cells — and adds each one to the plant name on the same row. Photos are shrunk to the app's normal size as they come in.
+- **Thumbnails in the check list**, so you can see each photo matches its plant. Untick *Also add the photos* to import names only.
+- **Big files are fine:** the file is read piece by piece, so even a list of 200 MB+ with hundreds of photos opens quickly on a phone. A progress count shows while plants are added.
+- **More than one sheet?** Choose which sheet to import.
+- **No heading row?** The app finds the column with the plant names by itself.
+- **Use all suggested spellings** in one tap, with *undo* on every corrected row.
+- Pictures the browser cannot show (e.g. TIFF) are skipped with a message; the plant is still added.
+
+---
+
+# Version 1.6.3 notes
 
 ## What's new in v1.6.3 — import my plant list from Excel
 - **Import my plant list** (Backup & sharing, and on the empty home screen): choose an Excel (.xlsx) or CSV file and the app adds the plants for you. No conversion needed; CSV files with commas, semicolons or tabs all work.

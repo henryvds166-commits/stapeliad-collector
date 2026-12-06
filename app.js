@@ -2953,81 +2953,150 @@
     notes: ['notes', 'note', 'notas', 'nota', 'comments', 'comment', 'remarks', 'opmerkings', 'kommentaar']
   };
   const PLACE_AF = { 'Eastern Cape': 'Oos-Kaap', 'Free State': 'Vrystaat', 'North West': 'Noordwes', 'Northern Cape': 'Noord-Kaap', 'Western Cape': 'Wes-Kaap', Namibia: 'Namibië', Mozambique: 'Mosambiek', Zambia: 'Zambië', Tanzania: 'Tanzanië', Kenya: 'Kenia', Ethiopia: 'Ethiopië', Somalia: 'Somalië', Madagascar: 'Madagaskar', Yemen: 'Jemen', 'Saudi Arabia': 'Saoedi-Arabië' };
-  const listState = { headers: [], rows: [], map: {}, items: [], fileName: '' };
-
-  async function unzipEntries(buf) {
-    const u8 = new Uint8Array(buf);
-    const dv = new DataView(buf);
-    let eocd = -1;
-    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) {
-      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  const listState = { headers: [], rows: [], map: {}, items: [], fileName: '', zip: null, sheets: [], sheetIdx: 0, withPhotos: true, thumbs: new Map() };
+  const colLetter = (i) => (i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(64 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26)));
+  const looksLikePlant = (v, idx) => Boolean(v) && (idx.has(normText(tidyName(v))) || /^[A-Z][a-z]+ [a-z]/.test(String(v).trim()));
+  function guessNameCol(rows) {
+    const idx = knownNameIndex();
+    const width = Math.max(0, ...rows.map((r) => r.length));
+    let best = 0; let bestScore = -1;
+    for (let c = 0; c < width; c++) {
+      const score = rows.slice(0, 80).filter((r) => looksLikePlant(r[c], idx)).length;
+      if (score > bestScore) { best = c; bestScore = score; }
     }
+    return best;
+  }
+
+  // Reads an .xlsx (zip) piece by piece from the file, so big files with many photos never load whole into memory.
+  async function openZip(blob) {
+    const tailLen = Math.min(blob.size, 66000);
+    const tail = new DataView(await blob.slice(blob.size - tailLen).arrayBuffer());
+    let eocd = -1;
+    for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     if (eocd < 0) throw new Error('zip');
-    const count = dv.getUint16(eocd + 10, true);
-    let p = dv.getUint32(eocd + 16, true);
-    const out = {};
-    for (let n = 0; n < count; n++) {
-      if (dv.getUint32(p, true) !== 0x02014b50) break;
-      const method = dv.getUint16(p + 10, true);
-      const csize = dv.getUint32(p + 20, true);
-      const nlen = dv.getUint16(p + 28, true);
-      const elen = dv.getUint16(p + 30, true);
-      const clen = dv.getUint16(p + 32, true);
-      const loc = dv.getUint32(p + 42, true);
+    const count = tail.getUint16(eocd + 10, true);
+    const cdSize = tail.getUint32(eocd + 12, true);
+    const cdOff = tail.getUint32(eocd + 16, true);
+    const cdBuf = await blob.slice(cdOff, cdOff + cdSize).arrayBuffer();
+    const cd = new DataView(cdBuf);
+    const u8 = new Uint8Array(cdBuf);
+    const entries = {};
+    let p = 0;
+    for (let n = 0; n < count && p + 46 <= cd.byteLength; n++) {
+      if (cd.getUint32(p, true) !== 0x02014b50) break;
+      const nlen = cd.getUint16(p + 28, true);
+      const elen = cd.getUint16(p + 30, true);
+      const clen = cd.getUint16(p + 32, true);
       const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
-      const start = loc + 30 + dv.getUint16(loc + 26, true) + dv.getUint16(loc + 28, true);
-      out[name] = { method, data: u8.subarray(start, start + csize) };
+      entries[name] = { method: cd.getUint16(p + 10, true), csize: cd.getUint32(p + 20, true), loc: cd.getUint32(p + 42, true) };
       p += 46 + nlen + elen + clen;
     }
-    return out;
+    return { blob, entries };
   }
-  async function zipText(entry) {
-    if (!entry) return '';
-    if (entry.method === 0) return new TextDecoder().decode(entry.data);
+  async function zipBlob(zip, name, type = '') {
+    const e = zip.entries[name];
+    if (!e) return null;
+    const head = new DataView(await zip.blob.slice(e.loc, e.loc + 30).arrayBuffer());
+    const start = e.loc + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+    const raw = zip.blob.slice(start, start + e.csize);
+    if (e.method === 0) return new Blob([raw], { type });
     if (typeof DecompressionStream === 'undefined') throw new Error('nodeflate');
-    const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+    const out = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return new Blob([out], { type });
   }
-  async function readXlsx(buf) {
-    const z = await unzipEntries(buf);
-    const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
-    const tags = (doc, tag) => Array.from(doc.getElementsByTagName(tag));
-    let sheetPath = 'xl/worksheets/sheet1.xml';
-    try {
-      const wb = xml(await zipText(z['xl/workbook.xml']));
-      const first = tags(wb, 'sheet')[0];
-      const rid = first && (first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
-      const rels = xml(await zipText(z['xl/_rels/workbook.xml.rels']));
-      const rel = tags(rels, 'Relationship').find((r) => r.getAttribute('Id') === rid);
-      if (rel) {
-        const t = rel.getAttribute('Target');
-        sheetPath = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
-      }
-    } catch (_) { /* fall back to sheet1 */ }
+  async function zipText(zip, name) { const b = await zipBlob(zip, name); return b ? b.text() : ''; }
+  const xmlDoc = (t) => new DOMParser().parseFromString(t, 'application/xml');
+  const byTag = (node, tag) => Array.from(node.getElementsByTagNameNS('*', tag));
+  const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  function resolvePart(dir, target) {
+    if (target.startsWith('/')) return target.slice(1);
+    const out = [];
+    (dir + target).split('/').forEach((s) => { if (s === '..') out.pop(); else if (s && s !== '.') out.push(s); });
+    return out.join('/');
+  }
+  async function relsOf(zip, partPath) {
+    const dir = partPath.slice(0, partPath.lastIndexOf('/') + 1);
+    const t = await zipText(zip, dir + '_rels/' + partPath.slice(dir.length) + '.rels');
+    const map = {};
+    if (t) byTag(xmlDoc(t), 'Relationship').forEach((r) => { map[r.getAttribute('Id')] = resolvePart(dir, r.getAttribute('Target')); });
+    return map;
+  }
+  async function xlsxSheets(zip) {
+    const wb = xmlDoc(await zipText(zip, 'xl/workbook.xml'));
+    const rels = await relsOf(zip, 'xl/workbook.xml');
+    return byTag(wb, 'sheet').map((s, i) => {
+      const rid = s.getAttributeNS(REL_NS, 'id') || s.getAttribute('r:id');
+      return { name: s.getAttribute('name') || `Sheet ${i + 1}`, path: rels[rid] || `xl/worksheets/sheet${i + 1}.xml` };
+    });
+  }
+  async function readXlsxSheet(zip, sheetPath) {
     const shared = [];
-    if (z['xl/sharedStrings.xml']) {
-      tags(xml(await zipText(z['xl/sharedStrings.xml'])), 'si').forEach((si) => shared.push(tags(si, 't').map((t) => t.textContent).join('')));
-    }
-    const sheet = xml(await zipText(z[sheetPath] || z['xl/worksheets/sheet1.xml']));
+    const sst = await zipText(zip, 'xl/sharedStrings.xml');
+    if (sst) byTag(xmlDoc(sst), 'si').forEach((si) => shared.push(byTag(si, 't').map((t) => t.textContent).join('')));
+    // Pictures placed inside cells (newer Excel): cell vm → metadata → rich value → picture.
+    let cellImage = () => null;
+    try {
+      const meta = await zipText(zip, 'xl/metadata.xml');
+      if (meta && zip.entries['xl/richData/rdrichvalue.xml']) {
+        const md = xmlDoc(meta);
+        const fm = byTag(md, 'futureMetadata').find((f) => f.getAttribute('name') === 'XLRICHVALUE');
+        const fut = fm ? byTag(fm, 'rvb').map((b) => Number(b.getAttribute('i'))) : [];
+        const vmb = byTag(md, 'valueMetadata')[0];
+        const vms = vmb ? Array.from(vmb.children).map((bk) => Number(byTag(bk, 'rc')[0]?.getAttribute('v'))) : [];
+        const structs = byTag(xmlDoc(await zipText(zip, 'xl/richData/rdrichvaluestructure.xml')), 's').map((s) => byTag(s, 'k').map((k) => k.getAttribute('n')));
+        const rvs = byTag(xmlDoc(await zipText(zip, 'xl/richData/rdrichvalue.xml')), 'rv').map((rv) => ({ s: Number(rv.getAttribute('s')), v: byTag(rv, 'v').map((v) => v.textContent) }));
+        const relIds = byTag(xmlDoc(await zipText(zip, 'xl/richData/richValueRel.xml')), 'rel').map((r) => r.getAttributeNS(REL_NS, 'id') || r.getAttribute('r:id'));
+        const rrels = await relsOf(zip, 'xl/richData/richValueRel.xml');
+        cellImage = (vm) => {
+          const rv = rvs[fut[vms[vm - 1]]];
+          if (!rv) return null;
+          const keyPos = (structs[rv.s] || []).indexOf('_rvRel:LocalImageIdentifier');
+          return rrels[relIds[Number(rv.v[keyPos >= 0 ? keyPos : 0])]] || null;
+        };
+      }
+    } catch (_) { /* no pictures in cells */ }
+    const sheet = xmlDoc(await zipText(zip, sheetPath));
     const colIdx = (ref) => { let n = 0; for (const ch of ref.replace(/[0-9]/g, '')) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
-    const rows = [];
-    tags(sheet, 'row').forEach((r) => {
-      const row = [];
-      tags(r, 'c').forEach((c, i) => {
+    const newRow = (rn) => { const row = []; row.rowNum = rn; row.images = []; return row; };
+    const byRow = new Map();
+    byTag(sheet, 'row').forEach((r) => {
+      const rn = Number(r.getAttribute('r'));
+      const row = newRow(rn);
+      byTag(r, 'c').forEach((c, i) => {
         const ref = c.getAttribute('r');
         const ci = ref ? colIdx(ref) : i;
         const type = c.getAttribute('t');
-        const v = c.getElementsByTagName('v')[0];
+        const vm = c.getAttribute('vm');
+        if (vm) { const img = cellImage(Number(vm)); if (img) row.images.push(img); }
+        const v = byTag(c, 'v')[0];
         let val = '';
         if (type === 's') val = shared[Number(v?.textContent)] ?? '';
-        else if (type === 'inlineStr') val = tags(c, 't').map((t) => t.textContent).join('');
-        else val = v ? v.textContent : '';
+        else if (type === 'inlineStr') val = byTag(c, 't').map((t) => t.textContent).join('');
+        else if (type !== 'e') val = v ? v.textContent : '';
         row[ci] = String(val).trim();
       });
-      for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = '';
-      if (row.some((x) => x)) rows.push(row);
+      byRow.set(rn, row);
     });
-    return rows;
+    // Pictures floating over cells: each belongs to the row its top-left corner is on.
+    const srels = await relsOf(zip, sheetPath);
+    for (const target of Object.values(srels)) {
+      if (!/drawings\/[^/]+\.xml$/.test(target)) continue;
+      const dr = xmlDoc(await zipText(zip, target));
+      const drels = await relsOf(zip, target);
+      [...byTag(dr, 'twoCellAnchor'), ...byTag(dr, 'oneCellAnchor')].forEach((anc) => {
+        const from = byTag(anc, 'from')[0];
+        const rn = from ? Number(byTag(from, 'row')[0]?.textContent) + 1 : 0;
+        byTag(anc, 'blip').forEach((b) => {
+          const img = drels[b.getAttributeNS(REL_NS, 'embed') || b.getAttribute('r:embed')];
+          if (!img || !rn) return;
+          if (!byRow.has(rn)) byRow.set(rn, newRow(rn));
+          byRow.get(rn).images.push(img);
+        });
+      });
+    }
+    const rows = [...byRow.values()].sort((a, b) => a.rowNum - b.rowNum);
+    rows.forEach((row) => { for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = ''; });
+    return rows.filter((row) => row.some((x) => x) || row.images.length);
   }
   function readDelimited(text) {
     const clean = text.replace(/^﻿/, '');
@@ -3063,7 +3132,6 @@
       if (idx >= 0) { map[field] = idx; used.add(idx); }
     });
     if (map.name === undefined && map.genus === undefined && map.species !== undefined) { map.name = map.species; delete map.species; }
-    if (map.name === undefined && map.genus === undefined) map.name = 0;
     return map;
   }
   function tidyName(s) {
@@ -3096,7 +3164,8 @@
         name, use: name, check: true, dupMode: 'skip',
         quantity: Math.min(999, Math.max(1, parseInt(cell(r, 'quantity'), 10) || 1)),
         colourForm: cell(r, 'colourForm'), locality: canonPlace(cell(r, 'locality')),
-        acquiredFrom: cell(r, 'acquiredFrom'), notes: cell(r, 'notes')
+        acquiredFrom: cell(r, 'acquiredFrom'), notes: cell(r, 'notes'),
+        photos: (r.images || []).slice(0, 4)
       };
       const hit = idx.get(normText(name));
       if (hit) { item.kind = 'ok'; item.use = hit.name; } else {
@@ -3116,6 +3185,15 @@
     const nFix = items.filter((i) => i.kind === 'fix').length;
     const nNew = items.filter((i) => i.kind === 'new').length;
     const nDup = items.filter((i) => i.dup).length;
+    const nPhotos = items.reduce((s, i) => s + (i.photos.length ? 1 : 0), 0);
+    $('listSheetWrap').classList.toggle('hidden', listState.sheets.length < 2);
+    $('listSheet').innerHTML = listState.sheets.map((s, i) => `<option value="${i}"${i === listState.sheetIdx ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+    const nOpenFix = items.filter((i) => i.kind === 'fix' && i.use === i.name).length;
+    $('listFixAll').classList.toggle('hidden', !nOpenFix);
+    $('listFixAll').textContent = L(`Use all suggested spellings (${nOpenFix})`, `Gebruik al die voorgestelde spellings (${nOpenFix})`);
+    $('listPhotosWrap').classList.toggle('hidden', !nPhotos);
+    $('listPhotos').checked = listState.withPhotos;
+    $('listPhotosText').textContent = L(`Also add the photos (${nPhotos} plants have one)`, `Voeg ook die foto’s by (${nPhotos} plante het een)`);
     $('listSummary').innerHTML = L(
       `<strong>${items.length} plants</strong> found in <em>${esc(listState.fileName)}</em>: ${nOk} match the stapeliad list, ${nFix} may be misspelt, ${nNew} new names${nDup ? `, ${nDup} already in your app` : ''}.`,
       `<strong>${items.length} plante</strong> gevind in <em>${esc(listState.fileName)}</em>: ${nOk} pas by die stapeliad-lys, ${nFix} is dalk verkeerd gespel, ${nNew} nuwe name${nDup ? `, ${nDup} reeds in jou toep` : ''}.`);
@@ -3125,17 +3203,55 @@
       if (it.kind === 'ok') badge = `<span class="lbadge ok">✓ ${esc(L('In the stapeliad list', 'In die stapeliad-lys'))}</span>`;
       else if (it.kind === 'fix') badge = it.use === it.name
         ? `<span class="lbadge fix">? ${esc(L('Did you mean', 'Bedoel jy'))} <button type="button" class="linkbtn" data-listfix="${i}"><em>${esc(it.suggest)}</em></button></span>`
-        : `<span class="lbadge ok">✓ ${esc(L('Corrected from', 'Reggemaak van'))} “${esc(it.name)}”</span>`;
+        : `<span class="lbadge ok">✓ ${esc(L('Corrected from', 'Reggemaak van'))} “${esc(it.name)}” <button type="button" class="linkbtn" data-listunfix="${i}">${esc(L('undo', 'ontdoen'))}</button></span>`;
       else badge = `<span class="lbadge new">${esc(L('New name – kept as typed', 'Nuwe naam – gehou soos getik'))}</span>`;
       const dup = it.dup ? `<label class="ldup">${esc(L('Already in your app:', 'Reeds in jou toep:'))} <select data-listdup="${i}">
           <option value="skip"${it.dupMode === 'skip' ? ' selected' : ''}>${esc(L('Skip it', 'Slaan oor'))}</option>
           <option value="add"${it.dupMode === 'add' ? ' selected' : ''}>${esc(L(`Add ${it.quantity} to its number`, `Tel ${it.quantity} by sy aantal`))}</option>
           <option value="separate"${it.dupMode === 'separate' ? ' selected' : ''}>${esc(L('Add as a separate plant', 'Voeg by as ’n aparte plant'))}</option></select></label>` : '';
       return `<div class="lrow ${it.dup ? 'is-dup' : ''} ${it.check || (it.dup && it.dupMode !== 'skip') ? '' : 'is-off'}">
-        <label class="lpick">${it.dup ? '' : `<input type="checkbox" data-listcheck="${i}"${it.check ? ' checked' : ''}>`}<span class="lname"><em>${esc(it.use)}</em></span></label>
+        <label class="lpick">${it.dup ? '' : `<input type="checkbox" data-listcheck="${i}"${it.check ? ' checked' : ''}>`}${it.photos.length && listState.withPhotos ? `<img class="lthumb" data-thumb="${i}" alt="">` : ''}<span class="lname"><em>${esc(it.use)}</em></span></label>
         <div class="linfo">${badge}${meta ? `<span class="lmeta">${meta}</span>` : ''}${dup}</div></div>`;
     }).join('') || `<p class="empty">${esc(L('No plant names were found. Check which column has the plant names.', 'Geen plantname is gevind nie. Kyk watter kolom die plantname het.'))}</p>`;
     updateListCount();
+    loadThumbs();
+  }
+  const mimeOf = (p) => ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff' }[String(p).split('.').pop().toLowerCase()] || '');
+  function loadThumbs() {
+    if (!listState.zip) return;
+    const imgs = Array.from(document.querySelectorAll('#listRows img[data-thumb]'));
+    const show = async (img) => {
+      const it = listState.items[Number(img.dataset.thumb)];
+      const path = it && it.photos[0];
+      if (!path) return;
+      try {
+        if (!listState.thumbs.has(path)) listState.thumbs.set(path, URL.createObjectURL(await zipBlob(listState.zip, path, mimeOf(path))));
+        img.onerror = () => img.classList.add('broken');
+        img.src = listState.thumbs.get(path);
+      } catch (_) { img.classList.add('broken'); }
+    };
+    if (!('IntersectionObserver' in window)) { imgs.forEach(show); return; }
+    if (listState.io) listState.io.disconnect();
+    listState.io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { listState.io.unobserve(en.target); show(en.target); } }), { root: $('listDialog').querySelector('.list-body'), rootMargin: '300px' });
+    imgs.forEach((im) => listState.io.observe(im));
+  }
+  function clearThumbs() {
+    listState.thumbs.forEach((u) => URL.revokeObjectURL(u));
+    listState.thumbs.clear();
+    if (listState.io) listState.io.disconnect();
+  }
+  function setListRows(rows) {
+    const width = Math.max(1, ...rows.map((r) => r.length));
+    rows.forEach((r) => { while (r.length < width) r.push(''); });
+    const idx = knownNameIndex();
+    const first = rows[0] || [];
+    const looksLikeHeader = first.some((h) => Object.values(LIST_SYNONYMS).flat().includes(headerKey(h)))
+      || (!first.some((v) => looksLikePlant(v, idx)) && first.some((v) => v));
+    listState.headers = looksLikeHeader ? first.map(String) : first.map((_, i) => L(`Column ${colLetter(i)}`, `Kolom ${colLetter(i)}`));
+    listState.rows = looksLikeHeader ? rows.slice(1) : rows;
+    listState.map = looksLikeHeader ? guessMap(listState.headers) : {};
+    if (listState.map.name === undefined && listState.map.genus === undefined) listState.map.name = guessNameCol(listState.rows);
+    buildListItems();
   }
   function updateListCount() {
     const n = listState.items.filter((it) => (it.dup ? it.dupMode !== 'skip' : it.check)).length;
@@ -3144,29 +3260,28 @@
   }
   async function openListFile(file) {
     if (!file) return;
+    clearThumbs();
     try {
-      const buf = await file.arrayBuffer();
-      const u8 = new Uint8Array(buf);
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
       let rows;
-      if (u8[0] === 0x50 && u8[1] === 0x4b) {
-        rows = await readXlsx(buf);
+      if (head[0] === 0x50 && head[1] === 0x4b) {
+        listState.zip = await openZip(file);
+        listState.sheets = await xlsxSheets(listState.zip);
+        listState.sheetIdx = 0;
+        rows = await readXlsxSheet(listState.zip, listState.sheets[0].path);
       } else {
+        listState.zip = null; listState.sheets = [];
+        const buf = await file.arrayBuffer();
         let text;
         try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { text = new TextDecoder('windows-1252').decode(buf); }
         rows = readDelimited(text);
       }
       if (!rows.length) throw new Error('empty');
-      const width = Math.max(...rows.map((r) => r.length));
-      rows.forEach((r) => { while (r.length < width) r.push(''); });
-      const looksLikeHeader = rows[0].some((h) => Object.values(LIST_SYNONYMS).flat().includes(headerKey(h)))
-        || !knownNameIndex().get(normText(tidyName(rows[0][0])));
-      listState.headers = looksLikeHeader ? rows[0].map(String) : rows[0].map((_, i) => L(`Column ${i + 1}`, `Kolom ${i + 1}`));
-      listState.rows = looksLikeHeader ? rows.slice(1) : rows;
-      listState.map = looksLikeHeader ? guessMap(listState.headers) : { name: 0 };
       listState.fileName = file.name;
-      buildListItems();
+      listState.withPhotos = true;
+      setListRows(rows);
       renderListDialog();
-      $('listDialog').showModal();
+      if (!$('listDialog').open) $('listDialog').showModal();
     } catch (err) {
       const msg = String(err && err.message) === 'nodeflate'
         ? L('This browser cannot open Excel files. In Excel, choose File › Save As › CSV, then import the CSV file.', 'Hierdie blaaier kan nie Excel-lêers oopmaak nie. Kies in Excel File › Save As › CSV en voer dan die CSV-lêer in.')
@@ -3174,36 +3289,80 @@
       showToast(msg);
     }
   }
+  async function listPhotosFor(it) {
+    if (!listState.withPhotos || !listState.zip || !it.photos.length) return { photos: [], failed: 0 };
+    const out = [];
+    let failed = 0;
+    for (const path of it.photos) {
+      try {
+        const blob = await zipBlob(listState.zip, path, mimeOf(path));
+        const dataUrl = await resizeImage(blob);
+        out.push({ id: uuid(), label: '', dataUrl, eventId: '', macro: false, takenAt: todayISO() });
+      } catch (_) { failed++; }
+    }
+    return { photos: out, failed };
+  }
   async function doListImport() {
     const status = $('listStatus').value;
-    const toSave = [];
-    let added = 0;
-    let topped = 0;
-    listState.items.forEach((it) => {
-      if (it.dup) {
-        if (it.dupMode === 'add') { toSave.push(normalizePlant({ ...it.dup, quantity: (it.dup.quantity || 1) + it.quantity })); topped++; return; }
-        if (it.dupMode !== 'separate') return;
-      } else if (!it.check) return;
-      toSave.push(normalizePlant({
-        id: uuid(), scientificName: it.use, genus: deriveGenus(it.use), status,
-        quantity: it.quantity, colourForm: it.colourForm, locality: it.locality,
-        acquiredFrom: it.acquiredFrom, notes: it.notes
-      }));
-      added++;
-    });
-    if (!toSave.length) return;
-    await dbPutMany('plants', toSave);
-    const byId = new Map(state.plants.map((p) => [p.id, p]));
-    toSave.forEach((p) => byId.set(p.id, p));
-    state.plants = [...byId.values()];
+    const work = listState.items.filter((it) => (it.dup ? it.dupMode !== 'skip' : it.check));
+    if (!work.length) return;
+    const btn = $('doList');
+    btn.disabled = true;
+    $('cancelList').disabled = true;
+    let added = 0; let topped = 0; let photoCount = 0; let photoFailed = 0; let done = 0;
+    let batch = [];
+    const flush = async () => {
+      if (!batch.length) return;
+      await dbPutMany('plants', batch);
+      const byId = new Map(state.plants.map((p) => [p.id, p]));
+      batch.forEach((p) => byId.set(p.id, p));
+      state.plants = [...byId.values()];
+      batch = [];
+    };
+    try {
+      for (const it of work) {
+        btn.textContent = L(`Adding… ${done + 1} of ${work.length}`, `Besig… ${done + 1} van ${work.length}`);
+        const { photos, failed } = await listPhotosFor(it);
+        photoCount += photos.length; photoFailed += failed;
+        if (it.dup && it.dupMode === 'add') {
+          const cur = state.plants.find((p) => p.id === it.dup.id) || it.dup;
+          batch.push(normalizePlant({ ...cur, quantity: (cur.quantity || 1) + it.quantity, photos: cur.photos && cur.photos.length ? cur.photos : photos }));
+          topped++;
+        } else {
+          batch.push(normalizePlant({
+            id: uuid(), scientificName: it.use, genus: deriveGenus(it.use), status,
+            quantity: it.quantity, colourForm: it.colourForm, locality: it.locality,
+            acquiredFrom: it.acquiredFrom, notes: it.notes, photos
+          }));
+          added++;
+        }
+        done++;
+        if (batch.length >= 20) await flush();
+      }
+      await flush();
+    } finally {
+      btn.disabled = false;
+      $('cancelList').disabled = false;
+    }
+    clearThumbs();
     $('listDialog').close();
     refreshAll();
-    showToast(L(`Added ${added} plant${added === 1 ? '' : 's'} from your list${topped ? `, ${topped} counted in with plants you already had` : ''}.`,
-      `${added} ${added === 1 ? 'plant' : 'plante'} uit jou lys bygevoeg${topped ? `, ${topped} by plante getel wat jy reeds gehad het` : ''}.`));
+    let msg = L(`Added ${added} plant${added === 1 ? '' : 's'} from your list${topped ? `, ${topped} counted in with plants you already had` : ''}.`,
+      `${added} ${added === 1 ? 'plant' : 'plante'} uit jou lys bygevoeg${topped ? `, ${topped} by plante getel wat jy reeds gehad het` : ''}.`);
+    if (photoCount) msg += L(` ${photoCount} photos added.`, ` ${photoCount} foto’s bygevoeg.`);
+    if (photoFailed) msg += L(` ${photoFailed} photo${photoFailed === 1 ? '' : 's'} could not be read (for example TIFF pictures).`, ` ${photoFailed} foto${photoFailed === 1 ? '' : '’s'} kon nie gelees word nie (byvoorbeeld TIFF-prente).`);
+    showToast(msg);
   }
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'listFile') { openListFile(t.files && t.files[0]); t.value = ''; return; }
+    if (t.id === 'listSheet') {
+      listState.sheetIdx = Number(t.value);
+      clearThumbs();
+      readXlsxSheet(listState.zip, listState.sheets[listState.sheetIdx].path).then((rows) => { setListRows(rows); renderListDialog(); });
+      return;
+    }
+    if (t.id === 'listPhotos') { listState.withPhotos = t.checked; renderListDialog(); return; }
     if (t.dataset && t.dataset.listcol) {
       listState.map[t.dataset.listcol] = t.value === '' ? undefined : Number(t.value);
       buildListItems(); renderListDialog(); return;
@@ -3218,12 +3377,14 @@
     }
   });
   document.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-listfix],#listAll,#listNone,#doList,#cancelList,#closeList,#emptyImportList');
+    const t = e.target.closest && e.target.closest('[data-listfix],[data-listunfix],#listFixAll,#listAll,#listNone,#doList,#cancelList,#closeList,#emptyImportList');
     if (!t) return;
+    if (t.dataset.listunfix !== undefined) { const it = listState.items[Number(t.dataset.listunfix)]; it.use = it.name; renderListDialog(); return; }
+    if (t.id === 'listFixAll') { listState.items.forEach((it) => { if (it.kind === 'fix' && it.suggest) it.use = it.suggest; }); renderListDialog(); return; }
     if (t.dataset.listfix !== undefined) { const it = listState.items[Number(t.dataset.listfix)]; it.use = it.suggest; renderListDialog(); return; }
     if (t.id === 'listAll' || t.id === 'listNone') { listState.items.forEach((it) => { if (!it.dup) it.check = t.id === 'listAll'; }); renderListDialog(); return; }
     if (t.id === 'doList') { doListImport(); return; }
-    if (t.id === 'cancelList' || t.id === 'closeList') { $('listDialog').close(); return; }
+    if (t.id === 'cancelList' || t.id === 'closeList') { clearThumbs(); $('listDialog').close(); return; }
     if (t.id === 'emptyImportList') $('listFile').click();
   });
 
@@ -3654,7 +3815,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.3';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.4';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();
