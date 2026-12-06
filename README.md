@@ -5,7 +5,7 @@
 ## What's new in v1.6.6 — moving backups with WhatsApp
 - **New backup help:** *How do I move my backup between my phone and PC? (WhatsApp)* — short steps for phone → PC and PC → phone using WhatsApp's **Message yourself** chat (with the extra iPhone *Save to Files* step). Also in **Quick help**: *Move my plants between phone and PC?*
 - **Restore always finds the file:** *Restore from a backup* now lists every file, so a backup received through WhatsApp is never greyed out on Android — even if WhatsApp renamed it or dropped the .json ending. Choosing a file that is not a backup gives a clear message instead of an error.
-- **Send backup to WhatsApp** button (green, under *Back up now*): on a phone it opens the share menu with the backup attached — choose WhatsApp › Message yourself. On a PC without a share menu it saves the backup to Downloads and opens WhatsApp Web so you can attach it.
+- **Send backup to WhatsApp** button (green, under *Back up now*): on a phone it opens the share menu with the backup attached — choose WhatsApp › Message yourself. On a PC without a share menu it saves the backup to Downloads and opens WhatsApp Web so you can attach it. The shared copy is a `.txt` file because Chrome does not allow sharing `.json` files; *Restore from a backup* reads either. If a share menu fails, the backup is saved to Downloads instead.
 - Backups are saved without extra spacing (slightly smaller; photos are still most of the size).
 
 ---

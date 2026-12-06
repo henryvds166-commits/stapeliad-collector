@@ -1853,8 +1853,11 @@
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
     const json = JSON.stringify(backupPayload());
     const tw = (en, af) => (window.I18N && window.I18N.lang === 'af' ? af : en);
+    // Chrome only shares certain file types (not .json), so the shared copy is a .txt file.
+    // Restore reads the contents, so the file ending does not matter.
+    const shareName = fileName.replace(/\.json$/, '.txt');
     let file = null;
-    try { file = new File([json], fileName, { type: 'application/json' }); } catch (_) { file = null; }
+    try { file = new File([json], shareName, { type: 'text/plain' }); } catch (_) { file = null; }
     if (file && navigator.canShare && navigator.share) {
       let ok = false;
       try { ok = navigator.canShare({ files: [file] }); } catch (_) { ok = false; }
@@ -1864,18 +1867,24 @@
           await navigator.share({ files: [file], title: 'Stapeliad Collector backup' });
           await backupDone();
           showNotice(tw('Backup sent. On your other device, open WhatsApp › Message yourself and download the file. To restore it, tap Restore from a backup.', 'Rugsteun gestuur. Maak WhatsApp › Message yourself op jou ander toestel oop en laai die lêer af. Tik op Herstel uit \'n rugsteun om dit terug te sit.'));
+          return;
         } catch (err) {
-          if (err && err.name === 'AbortError') showNotice(tw('Backup not sent. Tap Send backup to WhatsApp again when you are ready.', 'Rugsteun nie gestuur nie. Tik weer op Stuur rugsteun na WhatsApp wanneer jy gereed is.'));
-          else showNotice(tw('The share menu could not open. Use Back up now and attach the file in WhatsApp yourself.', 'Die deel-lys kon nie oopmaak nie. Gebruik Maak nou rugsteun en heg die lêer self in WhatsApp aan.'));
+          if (err && err.name === 'AbortError') {
+            showNotice(tw('Backup not sent. Tap Send backup to WhatsApp again when you are ready.', 'Rugsteun nie gestuur nie. Tik weer op Stuur rugsteun na WhatsApp wanneer jy gereed is.'));
+            return;
+          }
+          // The share menu refused: fall through and save the file instead.
         }
-        return;
       }
     }
     // No share menu (most PCs): save the file, then open WhatsApp Web so it can be attached.
     downloadFile(fileName, json, 'application/json');
     await backupDone();
-    window.open('https://web.whatsapp.com/', '_blank', 'noopener');
-    showNotice(tw(`Your backup (${fileName}) is in Downloads. In WhatsApp, open Message yourself, click 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads. Maak in WhatsApp Message yourself oop, klik op 📎 › Document en kies die lêer.`));
+    const phone = window.matchMedia?.('(pointer: coarse)').matches;
+    if (!phone) window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+    showNotice(phone
+      ? tw(`Your backup (${fileName}) was saved to Downloads. Open WhatsApp › Message yourself, tap 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads gestoor. Maak WhatsApp › Message yourself oop, tik op 📎 › Document en kies die lêer.`)
+      : tw(`Your backup (${fileName}) is in Downloads. In WhatsApp, open Message yourself, click 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads. Maak in WhatsApp Message yourself oop, klik op 📎 › Document en kies die lêer.`));
   }
 
   async function exportJSON() {
@@ -1886,7 +1895,7 @@
     const onPhone = window.matchMedia?.('(pointer: coarse)').matches;
     if (onPhone && typeof File === 'function' && navigator.canShare) {
       try {
-        const file = new File([json], fileName, { type: 'application/json' });
+        const file = new File([json], fileName.replace(/\.json$/, '.txt'), { type: 'text/plain' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: 'Stapeliad Collector backup', text: 'Backup of my stapeliad collection — save this file on your PC.' });
           done = true;
