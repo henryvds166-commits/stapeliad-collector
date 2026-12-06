@@ -1,6 +1,14 @@
-# Stapeliad Collector — Version 1.6.4
+# Stapeliad Collector — Version 1.6.5
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.5 — smaller imported photos
+- Photos brought in from an Excel list are now made **900 pixels** on the longest side (was 1200), however big the original is (e.g. a 3.7 MB photo). They still look sharp on a phone and take far less space: a 295-plant list with 230 photos went from a 114 MB backup to 71 MB.
+- Photos you take or add yourself in the app are unchanged. The size can be changed in `config.js` (`importPhotoDimension`).
+
+---
+
+# Version 1.6.4 notes
 
 ## What's new in v1.6.4 — import Excel lists with photos
 - **Photos come across from Excel.** *Import my plant list* now also reads the pictures in an Excel (.xlsx) file — both pictures placed inside cells ("Place in Cell") and pictures floating over cells — and adds each one to the plant name on the same row. Photos are shrunk to the app's normal size as they come in.

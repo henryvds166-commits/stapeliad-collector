@@ -1220,13 +1220,13 @@
     $('photoLightbox').showModal();
   }
 
-  function resizeImage(file, macro = false) {
+  function resizeImage(file, macro = false, maxOverride = 0) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
         try {
-          const maxDim = macro ? (CFG.maxMacroDimension || 2400) : (CFG.maxPhotoDimension || 1200);
+          const maxDim = maxOverride || (macro ? (CFG.maxMacroDimension || 2400) : (CFG.maxPhotoDimension || 1200));
           let { width, height } = img;
           if (width > maxDim || height > maxDim) {
             const ratio = Math.min(maxDim / width, maxDim / height);
@@ -3296,7 +3296,7 @@
     for (const path of it.photos) {
       try {
         const blob = await zipBlob(listState.zip, path, mimeOf(path));
-        const dataUrl = await resizeImage(blob);
+        const dataUrl = await resizeImage(blob, false, CFG.importPhotoDimension || 900);
         out.push({ id: uuid(), label: '', dataUrl, eventId: '', macro: false, takenAt: todayISO() });
       } catch (_) { failed++; }
     }
@@ -3815,7 +3815,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.4';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.5';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();

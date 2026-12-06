@@ -31,6 +31,7 @@
     'Stapeliad Collector v1.6.2': 'Stapeliad-versamelaar v1.6.2',
     'Stapeliad Collector v1.6.3': 'Stapeliad-versamelaar v1.6.3',
     'Stapeliad Collector v1.6.4': 'Stapeliad-versamelaar v1.6.4',
+    'Stapeliad Collector v1.6.5': 'Stapeliad-versamelaar v1.6.5',
     'Offline-first IndexedDB · Zero tracking': 'Werk vanlyn · Geen opsporing',
     'Your name': 'Jou naam',
     "Collector's name": 'Versamelaar se naam',

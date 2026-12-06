@@ -1,7 +1,7 @@
 window.APP_CONFIG = {
   brandName: 'STAPELIAD COLLECTOR',
   brandTag: 'MY STAPELIAD COLLECTION',
-  footerName: 'Stapeliad Collector v1.6.4',
+  footerName: 'Stapeliad Collector v1.6.5',
   footerNote: 'Offline-first IndexedDB · Zero tracking',
   dbName: 'stapeliads-research-explorer',
   dbVersion: 1,
@@ -26,6 +26,7 @@ window.APP_CONFIG = {
   contactEmail: 'henry.desto@gmail.com',   // shown under the Terms & Conditions
   backupReminderDays: 14,
   maxPhotoDimension: 1200,
+  importPhotoDimension: 900,   // photos brought in from an Excel list are made smaller to save space
   photoQuality: 0.82,
   maxMacroDimension: 2400,
   macroQuality: 0.9
