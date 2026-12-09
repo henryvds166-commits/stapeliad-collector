@@ -834,7 +834,7 @@
           : statusVal === 'collection' && !$('search').value.trim() && state.plants.some((p) => p.status === 'reference')
             ? 'No plants in your collection yet. Tap <strong>＋ Add plant</strong> to record your first one.'
             : 'No plants match your current search and filters.'
-      }</div>${!hasAny && !CFG.demo ? '<div class="empty-example"><button type="button" class="btn secondary" id="showExample">Show me an example</button> <button type="button" class="btn secondary" id="emptyImportList">📥 Import my Excel list</button></div>' : ''}`;
+      }</div>${!hasAny ? '<div class="empty-move"><button type="button" class="btn primary" data-open-move="get">📲 Get my plants from my other phone or PC</button></div>' : ''}${!hasAny && !CFG.demo ? '<div class="empty-example"><button type="button" class="btn secondary" id="showExample">Show me an example</button> <button type="button" class="btn secondary" id="emptyImportList">📥 Import my Excel list</button></div>' : ''}`;
       return;
     }
 
@@ -1450,8 +1450,20 @@
     $('captureInput').click();
   }
 
+  // v1.6.9 r5: explain how to come back before handing over to the phone's own camera.
+  const NATIVE_TIP_KEY = 'stapeliad-native-tip';
+  let nativePending = null;
+  function nativeCameraWithTip(label, onPhotos) {
+    let hide = false;
+    try { hide = localStorage.getItem(NATIVE_TIP_KEY) === 'hide'; } catch (_) { /* ignore */ }
+    if (hide) { openNativeCamera(label, onPhotos); return; }
+    nativePending = { label, onPhotos };
+    $('nativeCamNoShow').checked = false;
+    $('nativeCamDialog').showModal();
+  }
+
   function openCamera({ label = 'Flower face', title = 'Take photo', onPhotos }) {
-    if (!cameraSupported()) { openNativeCamera(label, onPhotos); return; }
+    if (!cameraSupported()) { nativeCameraWithTip(label, onPhotos); return; }
     cam.onPhotos = onPhotos;
     cam.count = 0;
     cam.torch = false;
@@ -2308,6 +2320,207 @@
       : tw(`Your backup (${fileName}) is in Downloads. In WhatsApp, open Message yourself, click 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads. Maak in WhatsApp Message yourself oop, klik op 📎 › Document en kies die lêer.`));
   }
 
+
+  // ---------- restore a backup file (used by the Restore button, the Move helper and WhatsApp Share) ----------
+  async function restoreFromFile(file) {
+    try {
+      const text = await file.text();
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch (_) { parsed = null; }
+      if (!parsed || !(Array.isArray(parsed) || Array.isArray(parsed.plants))) {
+        showNotice(tr('That file is not a Stapeliad Collector backup. Choose the file whose name starts with stapeliad-collector-backup (for example from WhatsApp Documents or Downloads).'));
+        return null;
+      }
+      const before = state.plants.length;
+      await importPayload(text, 'backup.json');
+      const total = state.plants.length;
+      showNotice(`Backup restored from ${file.name}. Plants were added or updated; nothing was deleted.`);
+      return { name: file.name, total, added: Math.max(0, total - before) };
+    } catch (err) {
+      showNotice(`Could not restore that file: ${err.message}. Choose a stapeliad-collector-backup….json file.`);
+      return null;
+    }
+  }
+
+  // ---------- Move my plants to another device ----------
+  const MOVE_INBOX = 'stapeliad-collector-inbox';
+  function moveDeviceKind() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return window.matchMedia?.('(display-mode: standalone)').matches ? 'android-app' : 'android-web';
+    return 'pc';
+  }
+  function moveShow(step, kind) {
+    const dlg = $('moveDialog');
+    const k = kind || dlg.dataset.kind || moveDeviceKind();
+    dlg.dataset.kind = k;
+    dlg.querySelectorAll('[data-move-step]').forEach((s) => { s.hidden = s.dataset.moveStep !== step; });
+    dlg.querySelectorAll('[data-dev]').forEach((el) => {
+      const devs = el.dataset.dev.split(' ');
+      el.hidden = !devs.some((d) => d === k || (d === 'phone' && k !== 'pc'));
+    });
+    dlg.querySelectorAll('[data-move-kind]').forEach((b) => b.classList.toggle('active', b.dataset.moveKind === k || (b.dataset.moveKind === 'android' && k.startsWith('android'))));
+    const body = dlg.querySelector('.move-body');
+    if (body) body.scrollTop = 0;
+  }
+  function openMove(step = 'choose', result = null) {
+    const dlg = $('moveDialog');
+    delete dlg.dataset.kind;
+    const n = state.plants.filter((p) => !String(p.id || '').startsWith('demo-')).length;
+    $('moveCount').textContent = n
+      ? L(`This device has ${n} plant record${n === 1 ? '' : 's'}.`, `Hierdie toestel het ${n} plantrekord${n === 1 ? '' : 's'}.`)
+      : L('This device has no plants yet — so it is probably the one that must GET the plants.', 'Hierdie toestel het nog geen plante nie — dit is dus waarskynlik die een wat die plante moet KRY.');
+    if (result) {
+      $('moveDoneText').textContent = L(
+        `${result.total} plant record${result.total === 1 ? ' is' : 's are'} now in the app on this device (${result.added} new). Nothing was deleted.`,
+        `${result.total} plantrekord${result.total === 1 ? ' is' : 's is'} nou in die app op hierdie toestel (${result.added} nuut). Niks is uitgevee nie.`);
+    }
+    moveShow(step);
+    if (!dlg.open) dlg.showModal();
+  }
+  async function pickBackupFile() {
+    const pc = moveDeviceKind() === 'pc';
+    if (pc && window.showOpenFilePicker) {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          id: 'plant-backup', startIn: 'downloads', multiple: false,
+          types: [{ description: 'Plant backup', accept: { 'text/plain': ['.txt'], 'application/json': ['.json'] } }]
+        });
+        return handle ? await handle.getFile() : null;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return null;
+        // Not allowed here (for example inside a preview frame): use the normal file chooser.
+      }
+    }
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.style.display = 'none';
+      input.addEventListener('change', () => { resolve(input.files?.[0] || null); input.remove(); });
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+  async function moveGetFile() {
+    const file = await pickBackupFile();
+    if (!file) return;
+    const res = await restoreFromFile(file);
+    if (res) openMove('done', res);
+  }
+  async function checkSharedBackup() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('shared')) return;
+    try { history.replaceState(null, '', location.pathname); } catch (_) { /* ignore */ }
+    let file = null;
+    try {
+      const key = new URL('./shared-backup', location.href).href;
+      const cache = await caches.open(MOVE_INBOX);
+      const resp = await cache.match(key);
+      if (resp) {
+        const name = decodeURIComponent(resp.headers.get('X-File-Name') || 'backup.txt');
+        file = new File([await resp.blob()], name, { type: 'text/plain' });
+        await cache.delete(key);
+      }
+    } catch (_) { file = null; }
+    if (!file) {
+      showNotice(L('No backup file came through. In WhatsApp, press and hold the backup file, tap Share and choose this app again.', 'Geen rugsteunlêer het deurgekom nie. Druk en hou die rugsteunlêer in WhatsApp, tik op Deel en kies weer hierdie app.'), true);
+      return;
+    }
+    const res = await restoreFromFile(file);
+    if (res) openMove('done', res);
+  }
+  function wireMove() {
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest && e.target.closest('[data-open-move],[data-move-go],[data-move-kind],#moveClose,#moveSendNow,#moveGetNow,#moveOpenWa');
+      if (!t) return;
+      if (t.matches('[data-open-move]')) { openMove(t.dataset.openMove || 'choose'); return; }
+      if (t.matches('[data-move-go]')) { moveShow(t.dataset.moveGo); return; }
+      if (t.matches('[data-move-kind]')) {
+        const k = t.dataset.moveKind === 'android' ? (moveDeviceKind() === 'android-app' ? 'android-app' : 'android-web') : t.dataset.moveKind;
+        moveShow('get', k);
+        return;
+      }
+      if (t.id === 'moveClose') { $('moveDialog').close(); return; }
+      if (t.id === 'moveSendNow') { sendBackupWhatsApp().then(() => $('moveSendNext').classList.add('move-next-on')); return; }
+      if (t.id === 'moveGetNow') { moveGetFile(); return; }
+      if (t.id === 'moveOpenWa') window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+    });
+  }
+
+
+  // ---------- install screen: a link ending in ?install=1 opens on one big Install button ----------
+  const INSTALL_LINK = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?install=1`;
+  function installKind() {
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(ua);
+    const inapp = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Instagram|Messenger|\bLine\/|TikTok|musical_ly|BytedanceWebview/i.test(ua);
+    if (inapp) return ios ? 'inapp-ios' : 'inapp-android';
+    if (deferredInstall) return 'prompt';
+    if (ios) return 'ios';
+    if (android) return 'android';
+    return 'pc';
+  }
+  function renderInstallScreen(force) {
+    const scr = $('installScreen');
+    if (!scr || scr.hidden) return;
+    const k = force || installKind();
+    scr.dataset.kind = k;
+    scr.querySelectorAll('[data-is]').forEach((el) => { el.hidden = el.dataset.is !== k; });
+    $('isLater').textContent = k === 'done' ? L('Open the app here', 'Maak die app hier oop') : L('Not now — just look around', 'Nie nou nie — kyk net rond');
+  }
+  function closeInstallScreen() {
+    $('installScreen').hidden = true;
+    document.body.classList.remove('install-screen-open');
+    try { history.replaceState(null, '', location.pathname); } catch (_) { /* ignore */ }
+  }
+  function openInstallScreen() {
+    const scr = $('installScreen');
+    if (!scr || isStandalone()) return;
+    scr.hidden = false;
+    document.body.classList.add('install-screen-open');
+    renderInstallScreen();
+    const k = scr.dataset.kind;
+    if (k === 'inapp-android') {
+      const u = new URL(INSTALL_LINK);
+      const fallback = new URL(INSTALL_LINK);
+      fallback.searchParams.set('inapp', '1');
+      const intent = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(fallback.toString())};end`;
+      $('isOpenChrome').href = intent;
+      let tried = false;
+      try { tried = sessionStorage.getItem('install-chrome-tried') === '1'; sessionStorage.setItem('install-chrome-tried', '1'); } catch (_) { /* ignore */ }
+      if (!tried && new URLSearchParams(location.search).get('inapp') !== '1') setTimeout(() => { window.location.href = intent; }, 800);
+    }
+  }
+  function wireInstallScreen() {
+    $('isInstallNow').addEventListener('click', async () => {
+      if (!deferredInstall) { renderInstallScreen(); return; }
+      const ev = deferredInstall;
+      ev.prompt();
+      let choice = null;
+      try { choice = await ev.userChoice; } catch (_) { choice = null; }
+      deferredInstall = null;
+      renderInstallScreen(choice && choice.outcome === 'accepted' ? 'done' : undefined);
+    });
+    $('isLater').addEventListener('click', closeInstallScreen);
+    $('isCopyLink').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(INSTALL_LINK); $('isCopyLink').textContent = L('✓ Link copied — now open Safari and paste it', '✓ Skakel gekopieer — maak nou Safari oop en plak dit'); }
+      catch (_) { window.prompt(L('Copy this link:', 'Kopieer hierdie skakel:'), INSTALL_LINK); }
+    });
+    window.addEventListener('appinstalled', () => renderInstallScreen('done'));
+    $('shareAppBtn').addEventListener('click', shareAppLink);
+    if (new URLSearchParams(location.search).has('install')) openInstallScreen();
+  }
+  async function shareAppLink() {
+    const msg = L('🌵 Try the free *Stapeliad Collector* app — keep a record of your stapeliads with photos, flowering dates and notes. Works without internet.', '🌵 Probeer die gratis *Stapeliad-versamelaar*-app — hou rekord van jou stapeliads met foto’s, blomdatums en notas. Werk sonder internet.');
+    const how = L('Tap this link, then tap *Install the app*:', 'Tik op hierdie skakel en dan op *Installeer die app*:');
+    const text = `${msg}\n\n${how}\n${INSTALL_LINK}`;
+    if (navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
+      try { await navigator.share({ title: 'Stapeliad Collector', text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  }
+
   async function exportJSON() {
     const payload = backupPayload();
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
@@ -2846,6 +3059,7 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstall = e;
+      renderInstallScreen();
       renderWelcome();
     });
     $('installNowBar').addEventListener('click', () => $('installBtn').click());
@@ -2869,21 +3083,7 @@
     $('restoreFile').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      try {
-        const text = await file.text();
-        let parsed = null;
-        try { parsed = JSON.parse(text); } catch (_) { parsed = null; }
-        if (!parsed || !(Array.isArray(parsed) || Array.isArray(parsed.plants))) {
-          showNotice(tr('That file is not a Stapeliad Collector backup. Choose the file whose name starts with stapeliad-collector-backup (for example from WhatsApp Documents or Downloads).'));
-          return;
-        }
-        await importPayload(text, 'backup.json');
-        showNotice(`Backup restored from ${file.name}. Plants were added or updated; nothing was deleted.`);
-      } catch (err) {
-        showNotice(`Could not restore that file: ${err.message}. Choose a stapeliad-collector-backup….json file.`);
-      } finally {
-        e.target.value = '';
-      }
+      try { await restoreFromFile(file); } finally { e.target.value = ''; }
     });
 
     $('ownerShow').addEventListener('click', openOwnerEditor);
@@ -3029,8 +3229,10 @@
     $('captureInput').addEventListener('change', async (e) => {
       const files = [...(e.target.files || [])];
       if (!files.length) return;
+      showToast(enh.on ? '✨ Adding and enhancing your photo…' : 'Adding your photo…');
       const shots = await filesToPhotos(files, state.captureLabel);
       if (typeof state.nativeOnPhotos === 'function') state.nativeOnPhotos(shots);
+      if (shots.length) showToast(shots.length === 1 ? '✓ Photo added from the phone camera.' : `✓ ${shots.length} photos added from the phone camera.`);
     });
 
     // In-app camera
@@ -3116,7 +3318,19 @@
     $('camNative').addEventListener('click', () => {
       const { label, onPhotos } = { label: cam.label, onPhotos: cam.onPhotos };
       $('cameraDialog').close();
-      openNativeCamera(label, onPhotos);
+      nativeCameraWithTip(label, onPhotos);
+    });
+    $('nativeCamGo').addEventListener('click', () => {
+      if ($('nativeCamNoShow').checked) { try { localStorage.setItem(NATIVE_TIP_KEY, 'hide'); } catch (_) { /* ignore */ } }
+      $('nativeCamDialog').close();
+      const p = nativePending; nativePending = null;
+      if (p) openNativeCamera(p.label, p.onPhotos);          // still inside the tap, so the phone allows it
+    });
+    const nativeCancel = () => { nativePending = null; $('nativeCamDialog').close(); };
+    $('nativeCamCancel').addEventListener('click', nativeCancel);
+    $('closeNativeCam').addEventListener('click', nativeCancel);
+    $('captureInput').addEventListener('cancel', () => {
+      showNotice('No photo came back from the phone camera. Next time, tap ✓ or OK after taking the photo.');
     });
     $('camZoom').addEventListener('input', () => applyCamConstraint({ zoom: Number($('camZoom').value) }));
     $('camFocus').addEventListener('input', () => applyCamConstraint({ focusMode: 'manual', focusDistance: Number($('camFocus').value) }));
@@ -4601,6 +4815,9 @@
     if (!state.plants.length && !migrateDismissed && await legacyDbAvailable()) {
       $('migrateBar').classList.remove('hidden');
     }
+    wireMove();
+    wireInstallScreen();
+    await checkSharedBackup();
     registerSW();
   }
 

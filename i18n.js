@@ -893,7 +893,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.6.9': 'Stapeliad-versamelaar v1.6.9',
+    'Stapeliad Collector v1.7.0': 'Stapeliad-versamelaar v1.7.0',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -926,9 +926,24 @@
     'Zoom in': 'Zoem in',
     'Zoom out': 'Zoem uit',
     'Previous photo': 'Vorige foto',
-    'Next photo': 'Volgende foto'
+    'Next photo': 'Volgende foto',
+    '📷 Phone camera app': '📷 Foon se kameratoep',
+    'PHONE CAMERA': 'FOON SE KAMERA',
+    "Your phone's camera will open": 'Jou foon se kamera sal oopmaak',
+    "Don't show this again": 'Moenie dit weer wys nie',
+    '📷 Open phone camera': '📷 Maak foon se kamera oop',
+    'No photo came back from the phone camera. Next time, tap ✓ or OK after taking the photo.': 'Geen foto het van die foon se kamera teruggekom nie. Tik volgende keer op ✓ of OK nadat jy die foto geneem het.',
+    '✨ Adding and enhancing your photo…': '✨ Voeg jou foto by en verbeter dit…',
+    'Adding your photo…': 'Voeg jou foto by…',
+    '✓ Photo added from the phone camera.': '✓ Foto bygevoeg van die foon se kamera.'
+  });
+  AF_HTML_EXACT && Object.assign(AF_HTML_EXACT, {
+    'Take <strong>one</strong> photo.': 'Neem <strong>een</strong> foto.',
+    'Tap <strong>✓</strong> (or <strong>OK</strong> / <strong>Done</strong>) to bring it back here.': 'Tik op <strong>✓</strong> (of <strong>OK</strong> / <strong>Klaar</strong>) om dit hierheen terug te bring.',
+    "Changed your mind? Use your phone's <strong>Back</strong> button to come back without a photo.": "Van plan verander? Gebruik jou foon se <strong>Terug</strong>-knoppie om sonder ’n foto terug te kom."
   });
   AF_PAT.unshift(
+    [/^✓ (\d+) photos added from the phone camera\.$/, '✓ $1 foto’s bygevoeg van die foon se kamera.'],
     [/^Photo (\d+) of (\d+)$/, 'Foto $1 van $2'],
     [/^Sharpest of (\d+) quick shots kept\. Tap a photo below to zoom in, compare or delete it\.$/, 'Skerpste van $1 vinnige skote behou. Tik op ’n foto hieronder om in te zoem, te vergelyk of dit te skrap.'],
     [/^⚠ The phone moved while taking this one, so it may be blurry\. Take another\? Tap a photo below to zoom in, compare or delete it\.$/, '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een? Tik op ’n foto hieronder om in te zoem, te vergelyk of dit te skrap.'],
@@ -938,6 +953,85 @@
   );
 
   // ======== end of Stapeliad Collector additions ========
+
+
+  // ======== Move my plants helper ========
+  Object.assign(AF, {
+    '📲 Move my plants to another phone or PC': '📲 Skuif my plante na ’n ander foon of rekenaar',
+    'Step-by-step help that does the sending and finding for you.': 'Stap-vir-stap-hulp wat die stuur en soek vir jou doen.',
+    '📲 Move my plants': '📲 Skuif my plante',
+    '📲 Get my plants from my other phone or PC': '📲 Kry my plante van my ander foon of rekenaar',
+    'Send my plants': 'Stuur my plante', 'Get my plants': 'Kry my plante',
+    '📤 Send my plants': '📤 Stuur my plante', '📥 Get my plants': '📥 Kry my plante',
+    'Send my plants to WhatsApp': 'Stuur my plante na WhatsApp',
+    'Open WhatsApp Web': 'Maak WhatsApp Web oop',
+    '📂 Choose the backup file': '📂 Kies die rugsteunlêer',
+    'Steps for another device:': 'Stappe vir ’n ander toestel:',
+    'Android phone': 'Android-foon', 'iPhone': 'iPhone', 'Computer': 'Rekenaar',
+    '← Back': '← Terug', 'Your plants are here!': 'Jou plante is hier!', 'Close': 'Maak toe'
+  });
+  Object.assign(AF_HTML, {
+    moveIntro: 'Jou plante word <strong>net op hierdie toestel</strong> gehou. Om hulle op jou ander foon of rekenaar te kry, stuur hierdie toestel <strong>een lêer na jouself op WhatsApp</strong>, en die ander toestel maak dit oop. Niks gaan op enige toestel verlore nie.',
+    moveSendSub: 'Gebruik dit op die toestel wat jou plante <b>het</b>',
+    moveGetSub: 'Gebruik dit op die <b>ander</b> (nuwe) toestel',
+    moveS1: 'Tik op die groen knoppie. Dit maak een lêer met al jou plante en foto’s.',
+    moveS2p: '’n Lys programme maak oop. Tik op <b>WhatsApp</b>.',
+    moveS3p: 'Tik bo-aan op <b>jou eie naam</b> — WhatsApp noem dit <b>Message yourself</b> of <b>(You)</b>. Tik dan op <b>Stuur ➤</b>.',
+    moveS2c: 'As ’n lys oopmaak, kies <b>WhatsApp</b>. Indien nie, word die lêer in <b>Downloads</b> gestoor en WhatsApp maak in ’n nuwe oortjie oop.',
+    moveS3c: 'Klik in WhatsApp op <b>jou eie naam</b> (<b>Message yourself</b>), klik op <b>📎</b> of <b>+</b> › <b>Document</b>, kies die nuutste lêer wat met <b>stapeliad-collector-backup</b> begin en klik op <b>Stuur ➤</b>.',
+    moveS4: 'Klaar hier. Neem nou jou <b>ander toestel</b>, maak hierdie app oop en tik op <b>📲 Skuif my plante</b> › <b>Kry my plante</b>.',
+    moveGetFirst: 'Stuur eers die lêer vanaf die toestel wat jou plante het (<b>Stuur my plante</b>).',
+    moveGA1: 'Maak <b>WhatsApp</b> oop en tik op <b>jou eie naam</b> (<b>Message yourself</b>).',
+    moveGA2: 'Tik een keer op die rugsteunlêer sodat dit aflaai. <b>Druk en hou</b> dit dan totdat dit blou word.',
+    moveGA3: 'Tik op <b>Deel</b> (die <b>↗</b>- of <b>&lt;</b>-teken bo-aan).',
+    moveGA4: 'Tik in die lys op <b>Stapeliad Collector</b> (hierdie app se ikoon). Jou plante kom vanself in — geen soek na lêers nie.',
+    moveGW1: 'Maak <b>WhatsApp</b> oop en tik op <b>jou eie naam</b> (<b>Message yourself</b>).',
+    moveGW2: 'Tik een keer op die rugsteunlêer en wag totdat dit afgelaai is.',
+    moveGW3: 'Kom terug hierheen en tik op die knoppie hieronder. Tik op die nuutste lêer wat met <b>stapeliad-collector-backup</b> begin — kyk onder <b>Recent</b>, of tik op <b>☰</b> › <b>Downloads</b> of <b>WhatsApp Documents</b>.',
+    moveGWtip: '💡 Makliker volgende keer: sit die app op jou tuisskerm. Dan druk en hou jy net die lêer in WhatsApp, tik op <b>Deel</b> en kies die app.',
+    moveGI1: 'Maak <b>WhatsApp</b> oop, tik op <b>jou eie naam</b> (<b>Message yourself</b>) en tik op die rugsteunlêer.',
+    moveGI2: 'Tik op <b>Deel ⬆</b> › <b>Save to Files</b> › <b>On My iPhone</b> › <b>Save</b>.',
+    moveGI3: 'Kom terug hierheen, tik op die knoppie hieronder, dan <b>Browse</b> › <b>On My iPhone</b> en tik op die lêer.',
+    moveGC1: 'Maak <b>WhatsApp</b> op hierdie rekenaar oop en klik op <b>jou eie naam</b> (<b>Message yourself</b>).',
+    moveGC2: 'Klik op die rugsteunlêer (of sy <b>⬇</b>-pyltjie). Dit word in jou <b>Downloads</b>-lêergids gestoor.',
+    moveGC3: 'Klik op die knoppie hieronder. Jou <b>Downloads</b>-lêergids maak oop — kies die nuutste lêer wat met <b>stapeliad-collector-backup</b> begin.',
+    moveGAalt: 'Nie in die Deel-lys nie? Tik een keer op die lêer in WhatsApp sodat dit aflaai, gebruik dan hierdie knoppie en kyk onder <b>Recent</b>.',
+    helpWaShort: 'Tik op <strong>📲 Skuif my plante</strong>. Kies <strong>Stuur my plante</strong> op die toestel wat jou plante het, en <strong>Kry my plante</strong> op die ander toestel. Die app wys elke tik.'
+  });
+
+
+  // ======== Install screen ========
+  Object.assign(AF, {
+    'Put Stapeliad Collector on your phone': 'Sit Stapeliad-versamelaar op jou foon',
+    'Free to try · works without internet': 'Gratis om te probeer · werk sonder internet',
+    'Install the app': 'Installeer die app',
+    'Open in Chrome': 'Maak oop in Chrome',
+    'Copy the link': 'Kopieer die skakel',
+    'Not now — just look around': 'Nie nou nie — kyk net rond',
+    'Send the app to a friend': 'Stuur die app vir ’n vriend'
+  });
+  Object.assign(AF_HTML, {
+    isPromptNote: 'Tik dan op <b>Install</b> in die venster wat oopmaak. Die app se ikoon verskyn op jou tuisskerm.',
+    isA1: 'Tik op die <b>⋮</b>-kieslys <b>regs bo</b> op die skerm.',
+    isA2: 'Tik op <b>Install app</b> of <b>Add to Home screen</b>.',
+    isA3: 'Tik op <b>Install</b>. Die app se ikoon verskyn op jou tuisskerm.',
+    isAnote: 'As ’n groen <b>Installeer die app</b>-knoppie hier verskyn, tik eerder net daarop. Reeds geïnstalleer? Soek die app se ikoon op jou tuisskerm.',
+    isI1: 'Tik op die <b>Deel</b>-knoppie <span class="is-share">⬆</span> <b>onder</b> op die skerm (op ’n iPad is dit regs bo).',
+    isI2: 'Rol af en tik op <b>Add to Home Screen</b> <span class="is-share">⊞</span>.',
+    isI3: 'Tik regs bo op <b>Add</b>. Die app se ikoon verskyn op jou tuisskerm.',
+    isInote: 'Gebruik <b>Safari</b>. In Chrome op ’n iPhone is die Deel-knoppie <b>⬆</b> regs bo.',
+    isC1: 'Gebruik <b>Chrome</b> of <b>Edge</b>. Klik op die klein <b>installeer-ikoon</b> <span class="is-share">⊕</span> heel regs in die adresbalk.',
+    isC2: 'Klik op <b>Install</b>. Die app maak in sy eie venster oop en kry ’n ikoon op jou lessenaar.',
+    isCnote: 'Geen installeer-ikoon nie? Klik op die <b>⋮</b>-kieslys › <b>Cast, save and share</b> › <b>Install page as app</b>. Op ’n Mac met Safari: <b>File</b> › <b>Add to Dock</b>.',
+    isFbA: 'Jy het hierdie skakel binne <b>Facebook</b> of ’n ander app oopgemaak. Apps kan nie hiervandaan geïnstalleer word nie — dit moet in <b>Chrome</b> oopmaak.',
+    isFbAnote: 'Gebeur niks nie? Tik regs bo op <b>⋮</b> en kies <b>Open in Chrome</b> (of <b>Open in browser</b>).',
+    isFbI: 'Jy het hierdie skakel binne <b>Facebook</b> of ’n ander app oopgemaak. Apps kan nie hiervandaan geïnstalleer word nie — dit moet in <b>Safari</b> oopmaak.',
+    isFbI1: 'Tik op <b>•••</b> (of die <b>kompas</b>- / <b>Safari</b>-ikoon) onder of regs bo.',
+    isFbI2: 'Tik op <b>Open in Safari</b> (of <b>Open in browser</b>).',
+    isFbInote: 'Of kopieer die skakel, maak <b>Safari</b> oop en plak dit in die adresbalk.',
+    isDone: '<b>Geïnstalleer!</b> Soek die app se ikoon op jou tuisskerm (dit kan ’n paar sekondes neem). Jy kan hierdie blaaierblad toemaak.',
+    shareAppIntro: '<strong>📤 Vertel ’n vriend van die app</strong> — stuur ’n kort boodskap met ’n skakel wat reguit op ’n groot <strong>Installeer</strong>-knoppie oopmaak.'
+  });
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 

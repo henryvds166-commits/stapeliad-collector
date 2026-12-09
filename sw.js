@@ -1,4 +1,5 @@
-const CACHE_NAME = 'stapeliad-collector-v1.6.9-r3';
+const INBOX = 'stapeliad-collector-inbox'; // a file shared to the app from WhatsApp waits here
+const CACHE_NAME = 'stapeliad-collector-v1.7.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,7 +34,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== INBOX).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -45,6 +46,25 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // A backup file shared to the app (WhatsApp › Share › this app) arrives here.
+  if (event.request.method === 'POST' && new URL(event.request.url).pathname.endsWith('/share-target')) {
+    event.respondWith((async () => {
+      let ok = false;
+      try {
+        const form = await event.request.formData();
+        let file = form.get('backup');
+        if (!(file instanceof File)) file = [...form.values()].find((v) => v instanceof File) || null;
+        if (file) {
+          const cache = await caches.open(INBOX);
+          await cache.put(new URL('./shared-backup', self.registration.scope).href,
+            new Response(file, { headers: { 'X-File-Name': encodeURIComponent(file.name || 'backup.txt') } }));
+          ok = true;
+        }
+      } catch (_) { ok = false; }
+      return Response.redirect(new URL(`./index.html?shared=${ok ? 1 : 0}`, self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (event.request.method !== 'GET') return;
   event.respondWith(
     caches.match(event.request).then((cached) => {

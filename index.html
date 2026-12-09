@@ -210,6 +210,8 @@
         <h3>Backup &amp; restore</h3>
         <p data-i18n="backupIntro">Your plants are saved <strong>only on this device</strong> — nothing is stored online. Make a backup regularly and keep a copy on your PC.</p>
         <p class="last-backup" id="lastBackupText">No backup made yet.</p>
+        <button type="button" class="btn primary move-open" data-open-move>📲 Move my plants to another phone or PC</button>
+        <p class="move-open-note">Step-by-step help that does the sending and finding for you.</p>
         <div class="btn-row">
           <button type="button" id="exportData" class="btn primary">💾 Back up now</button>
           <button type="button" id="sendWhatsApp" class="btn wa-btn"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"></path></svg><span>Send backup to WhatsApp</span></button>
@@ -265,7 +267,7 @@
         </details>
         <details class="help-item">
           <summary>Move my plants between phone and PC?</summary>
-          <div><p data-i18n="helpWaShort">Make a backup and send it to yourself on WhatsApp (<strong>Message yourself</strong>), then restore it on the other device. Step-by-step: <strong>Backup &amp; restore › How do I move my backup between my phone and PC?</strong></p></div>
+          <div><p data-i18n="helpWaShort">Tap <strong>📲 Move my plants</strong>. On the device that has your plants, choose <strong>Send my plants</strong>; on the other device, choose <strong>Get my plants</strong>. The app shows each tap.</p><button type="button" class="btn secondary" data-open-move>📲 Move my plants</button></div>
         </details>
       </div>
     </article>
@@ -283,6 +285,10 @@
             <button type="button" id="sendSaleWa" class="btn wa-btn"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"></path></svg><span>Send sale list to WhatsApp</span></button>
             <button type="button" id="exportSale" class="btn secondary">Export plants for sale (Word)</button>
           </div>
+        </div>
+        <div class="share-app">
+          <p data-i18n="shareAppIntro"><strong>📤 Tell a friend about the app</strong> — sends a short message with a link that opens straight onto a big <strong>Install</strong> button.</p>
+          <button type="button" id="shareAppBtn" class="btn wa-btn">Send the app to a friend</button>
         </div>
       </div>
     </article>
@@ -857,7 +863,7 @@
     <div id="camThumbs" class="flower-thumbs"></div>
   </div>
   <div class="dialogactions">
-    <button type="button" id="camNative" class="btn secondary">Phone camera app</button>
+    <button type="button" id="camNative" class="btn secondary cam-native">📷 Phone camera app</button>
     <span></span>
     <button type="button" id="camDone" class="btn secondary">Done</button>
     <button type="button" id="camShutter" class="btn primary shutter">● Take photo</button>
@@ -900,6 +906,24 @@
 <div id="printRoot" class="label-sheet"></div>
 
 <!-- ============ SCAN LABEL ============ -->
+<dialog id="nativeCamDialog" class="native-cam-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">PHONE CAMERA</p><h2>Your phone's camera will open</h2></div>
+    <button type="button" class="close" id="closeNativeCam" aria-label="Close">×</button>
+  </div>
+  <ol class="native-steps">
+    <li>Take <strong>one</strong> photo.</li>
+    <li>Tap <strong>✓</strong> (or <strong>OK</strong> / <strong>Done</strong>) to bring it back here.</li>
+    <li>Changed your mind? Use your phone's <strong>Back</strong> button to come back without a photo.</li>
+  </ol>
+  <label class="native-noshow"><input type="checkbox" id="nativeCamNoShow"> Don't show this again</label>
+  <div class="dialogactions">
+    <button type="button" class="btn secondary" id="nativeCamCancel">Cancel</button>
+    <span></span>
+    <button type="button" class="btn secondary cam-native" id="nativeCamGo">📷 Open phone camera</button>
+  </div>
+</dialog>
+
 <dialog id="scanDialog">
   <div class="dialoghead">
     <div><p class="eyebrow">FIND A PLANT</p><h2>Scan a plant label</h2></div>
@@ -1008,5 +1032,144 @@
 <script src="qr.js"></script>
 <script src="checklist.js"></script>
 <script src="app.js"></script>
+
+  <dialog id="moveDialog" class="move-dialog" aria-labelledby="moveTitle">
+    <div class="move-head">
+      <h2 id="moveTitle">📲 Move my plants</h2>
+      <button type="button" id="moveClose" class="iconbtn" aria-label="Close">✕</button>
+    </div>
+    <div class="move-body">
+      <section data-move-step="choose">
+        <p data-i18n="moveIntro">Your plants are kept <strong>only on this device</strong>. To get them onto your other phone or PC, this device sends <strong>one file to yourself on WhatsApp</strong>, and the other device opens it. Nothing is lost on either device.</p>
+        <button type="button" class="move-big" data-move-go="send"><span class="mb-ico">📤</span><span class="mb-txt"><strong>Send my plants</strong><small data-i18n="moveSendSub">Use this on the device that <b>has</b> your plants</small></span></button>
+        <button type="button" class="move-big" data-move-go="get"><span class="mb-ico">📥</span><span class="mb-txt"><strong>Get my plants</strong><small data-i18n="moveGetSub">Use this on the <b>other</b> (new) device</small></span></button>
+        <p class="move-count" id="moveCount"></p>
+      </section>
+
+      <section data-move-step="send" hidden>
+        <h3>📤 Send my plants</h3>
+        <ol class="move-steps">
+          <li><span class="ms-n">1</span><div><span data-i18n="moveS1">Tap the green button. It makes one file with all your plants and photos.</span>
+            <button type="button" id="moveSendNow" class="btn wa-btn move-wide">Send my plants to WhatsApp</button></div></li>
+          <li data-dev="phone"><span class="ms-n">2</span><div data-i18n="moveS2p">A list of apps opens. Tap <b>WhatsApp</b>.</div></li>
+          <li data-dev="phone"><span class="ms-n">3</span><div data-i18n="moveS3p">At the top, tap <b>your own name</b> — WhatsApp calls it <b>Message yourself</b> or <b>(You)</b>. Then tap <b>Send ➤</b>.</div></li>
+          <li data-dev="pc"><span class="ms-n">2</span><div data-i18n="moveS2c">If a list opens, choose <b>WhatsApp</b>. If not, the file is saved in <b>Downloads</b> and WhatsApp opens in a new tab.</div></li>
+          <li data-dev="pc"><span class="ms-n">3</span><div data-i18n="moveS3c">In WhatsApp, click <b>your own name</b> (<b>Message yourself</b>), click <b>📎</b> or <b>+</b> › <b>Document</b>, choose the newest file starting with <b>stapeliad-collector-backup</b> and click <b>Send ➤</b>.</div></li>
+          <li id="moveSendNext"><span class="ms-n">4</span><div data-i18n="moveS4">Done here. Now pick up your <b>other device</b>, open this app and tap <b>📲 Move my plants</b> › <b>Get my plants</b>.</div></li>
+        </ol>
+        <button type="button" class="linkbtn" data-move-go="choose">← Back</button>
+      </section>
+
+      <section data-move-step="get" hidden>
+        <h3>📥 Get my plants</h3>
+        <p class="move-small" data-i18n="moveGetFirst">First send the file from the device that has your plants (<b>Send my plants</b>).</p>
+        <ol class="move-steps" data-dev="android-app">
+          <li><span class="ms-n">1</span><div data-i18n="moveGA1">Open <b>WhatsApp</b> and tap <b>your own name</b> (<b>Message yourself</b>).</div></li>
+          <li><span class="ms-n">2</span><div data-i18n="moveGA2">Tap the backup file once so it downloads. Then <b>press and hold</b> it until it turns blue.</div></li>
+          <li><span class="ms-n">3</span><div data-i18n="moveGA3">Tap <b>Share</b> (the <b>↗</b> or <b>&lt;</b> sign at the top).</div></li>
+          <li><span class="ms-n">4</span><div data-i18n="moveGA4">In the list, tap <b>Stapeliad Collector</b> (this app’s icon). Your plants come in by themselves — no searching for files.</div></li>
+        </ol>
+        <ol class="move-steps" data-dev="android-web">
+          <li><span class="ms-n">1</span><div data-i18n="moveGW1">Open <b>WhatsApp</b> and tap <b>your own name</b> (<b>Message yourself</b>).</div></li>
+          <li><span class="ms-n">2</span><div data-i18n="moveGW2">Tap the backup file once and wait until it has downloaded.</div></li>
+          <li><span class="ms-n">3</span><div data-i18n="moveGW3">Come back here and tap the button below. Tap the newest file starting with <b>stapeliad-collector-backup</b> — look under <b>Recent</b>, or tap <b>☰</b> › <b>Downloads</b> or <b>WhatsApp Documents</b>.</div></li>
+        </ol>
+        <p class="move-tip" data-dev="android-web" data-i18n="moveGWtip">💡 Easier next time: put the app on your Home screen. Then you just press and hold the file in WhatsApp, tap <b>Share</b> and choose the app.</p>
+        <ol class="move-steps" data-dev="ios">
+          <li><span class="ms-n">1</span><div data-i18n="moveGI1">Open <b>WhatsApp</b>, tap <b>your own name</b> (<b>Message yourself</b>) and tap the backup file.</div></li>
+          <li><span class="ms-n">2</span><div data-i18n="moveGI2">Tap <b>Share ⬆</b> › <b>Save to Files</b> › <b>On My iPhone</b> › <b>Save</b>.</div></li>
+          <li><span class="ms-n">3</span><div data-i18n="moveGI3">Come back here, tap the button below, then <b>Browse</b> › <b>On My iPhone</b> and tap the file.</div></li>
+        </ol>
+        <ol class="move-steps" data-dev="pc">
+          <li><span class="ms-n">1</span><div><span data-i18n="moveGC1">Open <b>WhatsApp</b> on this computer and click <b>your own name</b> (<b>Message yourself</b>).</span>
+            <button type="button" id="moveOpenWa" class="btn secondary">Open WhatsApp Web</button></div></li>
+          <li><span class="ms-n">2</span><div data-i18n="moveGC2">Click the backup file (or its <b>⬇</b> arrow). It is saved in your <b>Downloads</b> folder.</div></li>
+          <li><span class="ms-n">3</span><div data-i18n="moveGC3">Click the button below. Your <b>Downloads</b> folder opens — choose the newest file starting with <b>stapeliad-collector-backup</b>.</div></li>
+        </ol>
+        <button type="button" id="moveGetNow" class="btn primary move-wide">📂 Choose the backup file</button>
+        <p class="move-small" data-dev="android-app" data-i18n="moveGAalt">Not in the Share list? Tap the file once in WhatsApp so it downloads, then use this button and look under <b>Recent</b>.</p>
+        <div class="move-other">
+          <span>Steps for another device:</span>
+          <button type="button" class="chip-btn" data-move-kind="android">Android phone</button>
+          <button type="button" class="chip-btn" data-move-kind="ios">iPhone</button>
+          <button type="button" class="chip-btn" data-move-kind="pc">Computer</button>
+        </div>
+        <button type="button" class="linkbtn" data-move-go="choose">← Back</button>
+      </section>
+
+      <section data-move-step="done" hidden>
+        <div class="move-done">
+          <div class="move-done-ico">✅</div>
+          <h3>Your plants are here!</h3>
+          <p id="moveDoneText"></p>
+          <button type="button" class="btn primary" data-move-close onclick="this.closest('dialog').close()">Close</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="installScreen" class="install-screen" hidden role="dialog" aria-modal="true" aria-labelledby="isTitle">
+    <div class="is-card">
+      <img class="is-icon" src="icon-192.png" alt="" width="96" height="96">
+      <h1 id="isTitle">Put Stapeliad Collector on your phone</h1>
+      <p class="is-sub">Free to try · works without internet</p>
+
+      <div data-is="prompt">
+        <button type="button" id="isInstallNow" class="is-big">⬇ <span>Install the app</span></button>
+        <p class="is-note" data-i18n="isPromptNote">Then tap <b>Install</b> in the box that pops up. The app icon appears on your Home screen.</p>
+      </div>
+
+      <div data-is="android">
+        <ol class="is-steps">
+          <li data-i18n="isA1">Tap the <b>⋮</b> menu at the <b>top right</b> of the screen.</li>
+          <li data-i18n="isA2">Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+          <li data-i18n="isA3">Tap <b>Install</b>. The app icon appears on your Home screen.</li>
+        </ol>
+        <p class="is-note" data-i18n="isAnote">If a green <b>Install the app</b> button appears here, just tap that instead. Already installed? Look for the app icon on your Home screen.</p>
+        <div class="is-arrow is-arrow-topright" aria-hidden="true">⬆</div>
+      </div>
+
+      <div data-is="ios">
+        <ol class="is-steps">
+          <li data-i18n="isI1">Tap the <b>Share</b> button <span class="is-share">⬆</span> at the <b>bottom</b> of the screen (on an iPad it is at the top right).</li>
+          <li data-i18n="isI2">Scroll down and tap <b>Add to Home Screen</b> <span class="is-share">⊞</span>.</li>
+          <li data-i18n="isI3">Tap <b>Add</b> at the top right. The app icon appears on your Home screen.</li>
+        </ol>
+        <p class="is-note" data-i18n="isInote">Use <b>Safari</b>. In Chrome on iPhone, the Share button <b>⬆</b> is at the top right.</p>
+        <div class="is-arrow is-arrow-bottom" aria-hidden="true">⬇</div>
+      </div>
+
+      <div data-is="pc">
+        <ol class="is-steps">
+          <li data-i18n="isC1">Use <b>Chrome</b> or <b>Edge</b>. Click the small <b>install icon</b> <span class="is-share">⊕</span> at the right end of the address bar.</li>
+          <li data-i18n="isC2">Click <b>Install</b>. The app opens in its own window and gets an icon on your desktop.</li>
+        </ol>
+        <p class="is-note" data-i18n="isCnote">No install icon? Click the <b>⋮</b> menu › <b>Cast, save and share</b> › <b>Install page as app</b>. On a Mac with Safari: <b>File</b> › <b>Add to Dock</b>.</p>
+      </div>
+
+      <div data-is="inapp-android">
+        <p class="is-warn" data-i18n="isFbA">You opened this link inside <b>Facebook</b> or another app. Apps can’t be installed from here — it must open in <b>Chrome</b>.</p>
+        <a id="isOpenChrome" class="is-big" href="#">Open in Chrome</a>
+        <p class="is-note" data-i18n="isFbAnote">Nothing happens? Tap <b>⋮</b> at the top right and choose <b>Open in Chrome</b> (or <b>Open in browser</b>).</p>
+      </div>
+
+      <div data-is="inapp-ios">
+        <p class="is-warn" data-i18n="isFbI">You opened this link inside <b>Facebook</b> or another app. Apps can’t be installed from here — it must open in <b>Safari</b>.</p>
+        <ol class="is-steps">
+          <li data-i18n="isFbI1">Tap <b>•••</b> (or the <b>compass</b> / <b>Safari</b> icon) at the bottom or top right.</li>
+          <li data-i18n="isFbI2">Tap <b>Open in Safari</b> (or <b>Open in browser</b>).</li>
+        </ol>
+        <button type="button" id="isCopyLink" class="is-big is-secondary">Copy the link</button>
+        <p class="is-note" data-i18n="isFbInote">Or copy the link, open <b>Safari</b> and paste it in the address bar.</p>
+      </div>
+
+      <div data-is="done">
+        <div class="is-done">✅</div>
+        <p class="is-donetext" data-i18n="isDone"><b>Installed!</b> Find the app icon on your Home screen (it can take a few seconds). You can close this browser page.</p>
+      </div>
+
+      <button type="button" id="isLater" class="is-later">Not now — just look around</button>
+    </div>
+  </div>
 </body>
 </html>

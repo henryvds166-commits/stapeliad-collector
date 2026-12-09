@@ -1,4 +1,17 @@
-# Stapeliad Collector — Version 1.6.9
+# Stapeliad Collector — Version 1.7.0
+
+Built on v1.6.9 (fast with big collections, photo enhance and camera improvements). Everything in v1.6.9 is unchanged.
+
+## What's new in v1.7.0 — easier installing and moving plants
+- **Install link:** add `?install=1` to the app link: `https://henryvds166-commits.github.io/stapeliad-collector/?install=1`. It opens on one big **Install the app** button, with simple steps for iPhone and computers. If it is opened inside Facebook, the app jumps over to Chrome on Android or explains "Open in Safari" on iPhone.
+- **Send the app to a friend:** a button in the Share card sends a ready WhatsApp message with the install link.
+- **📲 Move my plants:** a step-by-step helper for moving plants between a phone and a PC. Choose **Send my plants** on the device that has them and **Get my plants** on the other one. On a PC the file chooser opens straight in Downloads.
+- **Share straight from WhatsApp (Android, installed app):** press and hold the backup file in WhatsApp, tap **Share** and choose Stapeliad Collector. The plants come in by themselves.
+- A new phone with no plants shows **Get my plants from my other phone or PC**.
+
+---
+
+# Version 1.6.9 notes
 
 *(formerly Stapeliads Research Explorer)*
 
@@ -10,6 +23,8 @@ Tested with 250 plants with photos on a mid-range Android phone (simulated speed
 - **Thumbnails are left out of backups** (they are rebuilt automatically after a restore), so backups don't grow.
 - **First open after updating:** the app quietly makes thumbnails for your existing photos in the background (about a minute for a few hundred photos). You can keep using it meanwhile; the list may pause briefly until it is done. Nothing is deleted or changed in your photos.
 - **Check each photo before you keep it (r3).** In the camera, tap a photo in the strip below to open it full screen: **pinch, double-tap or ＋/−** to zoom in on the corona, drag to look around, **‹ ›** to go through the photos you just took, **✨ Enhanced / Original** to compare, then **✓ Keep** or **🗑 Delete**. A deleted photo is removed from the plant (or flowering record) straight away.
+- **Coming back from the phone's camera (r5).** Before the phone's own camera opens, a short card explains: take one photo, tap ✓ / OK / Done to bring it back, or use Back to return without one (with *Don't show this again*). When the photo arrives you see *✓ Photo added from the phone camera*; if you come back without one, the app says so and reminds you to tap ✓ or OK.
+- **📷 Phone camera app button is now light blue (r4)** so it is easy to find. It opens your phone's own camera (with its own macro mode and flash); the photo then comes back into Stapeliad Collector and is enhanced like any other.
 - **Camera light fix (r2):** turning 💡 Light on or off no longer cancels the macro focus and zoom, and changing photo type keeps the light as you set it. (The light button only appears on phones whose browser can control the flash.)
 - Photo sizes are unchanged (1200 px, macros 2400 px): tests showed smaller photos would only save storage, not speed, and they soften the finest corona detail.
 
