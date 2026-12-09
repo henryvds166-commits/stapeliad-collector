@@ -658,7 +658,7 @@
 <!-- ============ FLOWERING TODAY ============ -->
 <dialog id="flowerDialog">
   <div class="dialoghead">
-    <div><p class="eyebrow">FLOWERING TODAY</p><h2 id="flowerTitle">Log flowering</h2></div>
+    <div><p class="eyebrow">LOG FLOWERING</p><h2 id="flowerTitle">Log flowering</h2></div>
     <button type="button" class="close" id="closeFlower" aria-label="Close">×</button>
   </div>
   <div class="flower-body">
@@ -667,9 +667,10 @@
       <button type="button" class="btn secondary" data-shot="Flower face">📷 Flower face</button>
       <button type="button" class="btn secondary" data-shot="Corona macro">🔬 Corona macro</button>
       <button type="button" class="btn secondary" data-shot="Side / tube">📷 Side / tube</button>
+      <button type="button" class="btn secondary" id="flowerGalleryBtn">🖼 From gallery</button>
     </div>
     <div class="formgrid flat">
-      <label>Date<input id="flowerDate" type="date"></label>
+      <label>Date<input id="flowerDate" type="date"><small id="flowerDateHint" class="field-hint hidden"></small></label>
       <label>Note<input id="flowerNote" placeholder="Optional"></label>
     </div>
   </div>
@@ -681,6 +682,60 @@
 </dialog>
 <input type="file" id="captureInput" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="eventPhotoInput" accept="image/*" multiple class="hidden">
+<input type="file" id="flowerGalleryInput" accept="image/*" multiple class="hidden">
+
+
+<!-- ============ v1.7.1: gallery photos — flowering? ============ -->
+<dialog id="flowerAskDialog" class="fa-dialog">
+  <div class="fa-body">
+    <p class="eyebrow" id="faCount"></p>
+    <h2>Are these flowering photos?</h2>
+    <button type="button" id="faToday" class="fa-btn"><span>🌸 <strong>Yes — it is flowering now</strong></span><small></small></button>
+    <div class="fa-btn fa-date">
+      <span>🌸 <strong>Yes — it flowered on this date</strong></span>
+      <input id="faDate" type="date">
+      <small id="faDateNote"></small>
+      <button type="button" id="faOnDate" class="btn primary">Use this date</button>
+    </div>
+    <button type="button" id="faNo" class="fa-btn"><span>📷 <strong>No — just add the photos</strong></span><small>No flowering record is made.</small></button>
+  </div>
+</dialog>
+
+<!-- ============ v1.7.1: add your own genus / species / hybrid ============ -->
+<dialog id="newNameDialog" class="nn-dialog">
+  <div class="dialoghead">
+    <div><p class="eyebrow">MY OWN NAMES</p><h2 id="nnTitle">Add a new species or hybrid</h2></div>
+    <button type="button" class="close" id="nnClose" aria-label="Close" onclick="document.getElementById('nnCancel').click()">×</button>
+  </div>
+  <div class="nn-body">
+    <p class="nn-intro" data-i18n="nnIntro">The built-in list stays as it is. Names you add here are kept in <strong>your own list</strong>, show in the pick lists (★ species, ✚ hybrid) and go along in your backups.</p>
+    <label>Genus<input id="nnGenus" list="nnGenusList" placeholder="e.g. Huernia — or a new genus" autocomplete="off" spellcheck="false"><datalist id="nnGenusList"></datalist></label>
+    <fieldset class="nn-kind">
+      <legend>What is it?</legend>
+      <label class="checkline"><input type="radio" name="nnKind" value="species" checked> <span><strong>A species</strong> <small>(natural, not yet in the list)</small></span></label>
+      <label class="checkline"><input type="radio" name="nnKind" value="hybrid"> <span><strong>A hybrid</strong> <small>(a cross between two plants)</small></span></label>
+    </fieldset>
+    <div id="nnSpeciesBox">
+      <label>Species name<input id="nnEpithet" placeholder="e.g. pillansii" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div id="nnHybridBox" class="hidden">
+      <label>Hybrid name <small>(optional)</small><input id="nnHybName" placeholder="e.g. Red Dragon" autocomplete="off"></label>
+      <div class="subgrid">
+        <label>Mother plant <small>(seed parent)</small><input id="nnMother" list="nnParentList" placeholder="e.g. Huernia hystrix" autocomplete="off" spellcheck="false"></label>
+        <label>Father plant <small>(pollen parent)</small><input id="nnFather" list="nnParentList" placeholder="e.g. Huernia zebrina" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <datalist id="nnParentList"></datalist>
+      <small class="field-hint" data-i18n="nnHybHint">With a hybrid name the plant is called e.g. <em>Huernia 'Red Dragon'</em>; without one, e.g. <em>Huernia hystrix × zebrina</em>. A cross between two genera? Type the new genus name, e.g. <em>× Huerniopsis</em>.</small>
+    </div>
+    <p id="nnPreview" class="nn-preview"></p>
+    <details class="nn-mine"><summary>My own names (<span id="nnMineCount">0</span>)</summary><ul id="nnMine"></ul></details>
+  </div>
+  <div class="dialogactions">
+    <span></span>
+    <button type="button" id="nnCancel" class="btn secondary">Cancel</button>
+    <button type="button" id="nnSave" class="btn primary">Add to my list</button>
+  </div>
+</dialog>
 
 <!-- ============ UNLOCK ============ -->
 <dialog id="unlockDialog" class="unlock-dialog">

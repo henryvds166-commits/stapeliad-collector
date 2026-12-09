@@ -893,7 +893,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.0': 'Stapeliad-versamelaar v1.7.0',
+    'Stapeliad Collector v1.7.1': 'Stapeliad-versamelaar v1.7.1',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1031,6 +1031,40 @@
     isFbInote: 'Of kopieer die skakel, maak <b>Safari</b> oop en plak dit in die adresbalk.',
     isDone: '<b>Geïnstalleer!</b> Soek die app se ikoon op jou tuisskerm (dit kan ’n paar sekondes neem). Jy kan hierdie blaaierblad toemaak.',
     shareAppIntro: '<strong>📤 Vertel ’n vriend van die app</strong> — stuur ’n kort boodskap met ’n skakel wat reguit op ’n groot <strong>Installeer</strong>-knoppie oopmaak.'
+  });
+
+
+  // ======== v1.7.1: flowering question and own names ========
+  Object.assign(AF, {
+    'Are these flowering photos?': 'Is dit blomfoto’s?',
+    'Yes — it is flowering now': 'Ja — dit blom nou',
+    'Yes — it flowered on this date': 'Ja — dit het op hierdie datum geblom',
+    'Use this date': 'Gebruik hierdie datum',
+    'No — just add the photos': 'Nee — voeg net die foto’s by',
+    'No flowering record is made.': 'Geen blomrekord word gemaak nie.',
+    '🖼 From gallery': '🖼 Uit galery',
+    'LOG FLOWERING': 'TEKEN BLOM AAN',
+    '➕ Add a new genus…': '➕ Voeg ’n nuwe genus by…',
+    '➕ Add a new species or hybrid…': '➕ Voeg ’n nuwe spesie of baster by…',
+    'MY OWN NAMES': 'MY EIE NAME',
+    'Add a new species or hybrid': 'Voeg ’n nuwe spesie of baster by',
+    'Add a new genus': 'Voeg ’n nuwe genus by',
+    'Genus': 'Genus',
+    'What is it?': 'Wat is dit?',
+    'A species': '’n Spesie', '(natural, not yet in the list)': '(natuurlik, nog nie in die lys nie)',
+    'A hybrid': '’n Baster', '(a cross between two plants)': '(’n kruising tussen twee plante)',
+    'Species name': 'Spesienaam',
+    'Hybrid name': 'Basternaam', '(optional)': '(opsioneel)',
+    'Mother plant': 'Moederplant', '(seed parent)': '(saadouer)',
+    'Father plant': 'Vaderplant', '(pollen parent)': '(stuifmeelouer)',
+    'My own names (': 'My eie name (',
+    'Add to my list': 'Voeg by my lys',
+    'e.g. Huernia — or a new genus': 'bv. Huernia — of ’n nuwe genus',
+    'e.g. pillansii': 'bv. pillansii', 'e.g. Red Dragon': 'bv. Red Dragon'
+  });
+  Object.assign(AF_HTML, {
+    nnIntro: 'Die ingeboude lys bly soos dit is. Name wat jy hier byvoeg, word in <strong>jou eie lys</strong> gehou, verskyn in die keuselyste (★ spesie, ✚ baster) en gaan saam in jou rugsteun.',
+    nnHybHint: 'Met ’n basternaam heet die plant bv. <em>Huernia \'Red Dragon\'</em>; sonder een, bv. <em>Huernia hystrix × zebrina</em>. ’n Kruising tussen twee genusse? Tik die nuwe genusnaam, bv. <em>× Huerniopsis</em>.'
   });
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();

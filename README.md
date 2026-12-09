@@ -1,4 +1,13 @@
-# Stapeliad Collector — Version 1.7.0
+# Stapeliad Collector — Version 1.7.1
+
+## What's new in v1.7.1
+- **Gallery photos: you choose about flowering.** When you add photos **From gallery**, the app asks *Are these flowering photos?*: **Yes — it is flowering now**, **Yes — it flowered on this date** (the date is read from the photo and can be changed) or **No — just add the photos**. Only photos taken live with the camera count as flowering today automatically.
+- **Log flowering › 🖼 From gallery:** the date is filled in from the photo, with a note so you can check it.
+- **Add your own genus, species or hybrid.** The built-in list stays as it is. Use **➕ Add a new genus…** or **➕ Add a new species or hybrid…** at the bottom of the pick lists. For a hybrid you can give a hybrid name (e.g. *Huernia 'Red Dragon'*) and the mother and father plants. Your own names show in the pick lists (★ species, ✚ hybrid), hybrids get a **✚ Hybrid** tag, and your names go along in backups. Label codes use the hybrid name (e.g. HUE-RED-0001).
+
+---
+
+# Version 1.7.0 notes
 
 Built on v1.6.9 (fast with big collections, photo enhance and camera improvements). Everything in v1.6.9 is unchanged.
 

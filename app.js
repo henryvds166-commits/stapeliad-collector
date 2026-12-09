@@ -45,6 +45,7 @@
   };
 
   const state = {
+    customNames: [],
     plants: [],
     treatments: [],
     products: [],
@@ -208,6 +209,8 @@
     p.sensitiveLocality = parseBool(p.sensitiveLocality);
     p.quantity = Math.min(999, Math.max(1, parseInt(p.quantity, 10) || 1));
     p.forSale = parseBool(p.forSale);
+    p.hybrid = parseBool(p.hybrid);
+    p.parentage = str(p.parentage);
     p.forSaleQty = Math.min(999, Math.max(1, parseInt(p.forSaleQty, 10) || 1));
 
     if (Array.isArray(p.photos)) {
@@ -396,7 +399,7 @@
 
   // ---------- plant ID codes ----------
   function codePrefix(name) {
-    const parts = String(name || '').trim().split(/\s+/);
+    const parts = String(name || '').trim().split(/\s+/).filter((w) => !/^(×|x|hybrid|hybr\.?|baster)$/i.test(w));
     const clean = (s) => String(s || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
     const g = (clean(parts[0]) + 'XXX').slice(0, 3);
     const e = parts[1] ? (clean(parts[1]) + 'XXX').slice(0, 3) : 'SPP';
@@ -696,6 +699,7 @@
       p.dormancy ? `<span class="si-tag ${p.dormancy === 'winter' ? 'winter-tag' : p.dormancy === 'summer' ? 'summer-tag' : ''}">${esc(DORMANCY_LABELS[p.dormancy] || p.dormancy)}</span>` : '',
       p.quantity > 1 ? `<span class="si-tag qty-tag">🪴 ×${p.quantity}</span>` : '',
       p.colourForm ? `<span class="si-tag colour-tag">🎨 ${esc(p.colourForm)}</span>` : '',
+      p.hybrid ? `<span class="si-tag hybrid-tag" title="${esc(p.parentage)}">✚ ${esc(L('Hybrid', 'Baster'))}</span>` : '',
       p.lastFlowered ? `<span class="si-tag flower-tag">🌸 ${esc(fmtDate(p.lastFlowered))}</span>` : (p.floweringSeason ? `<span class="si-tag flower-tag">${esc(p.floweringSeason)}</span>` : ''),
       p.status === 'deceased' ? `<span class="si-tag status-deceased">✝ ${esc(p.lossCause || 'Cause not recorded')}</span>` : '',
       dueCount ? `<span class="si-tag status-deceased">⚠ ${dueCount} due</span>` : '',
@@ -960,12 +964,14 @@
 
   function pickerGenera() {
     const set = new Set(Object.keys(checklist()));
+    state.customNames.forEach((c) => set.add(c.genus));
     state.plants.forEach((p) => { if (p.genus && p.genus !== 'Unspecified') set.add(p.genus); });
     return [...set].sort((a, b) => a.localeCompare(b));
   }
 
   function speciesFor(genus) {
     const set = new Set(checklist()[genus] || []);
+    state.customNames.forEach((c) => { if (c.genus === genus) set.add(c.name); });
     state.plants.forEach((p) => { if (p.genus === genus && p.scientificName) set.add(p.scientificName); });
     return [...set].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   }
@@ -974,7 +980,7 @@
     const genera = pickerGenera();
     $('genusPick').innerHTML = '<option value="">— choose genus —</option>'
       + genera.map((g) => `<option value="${esc(g)}">${esc(g)} (${speciesFor(g).length})</option>`).join('')
-      + `<option value="${OTHER}">Other genus (type it)…</option>`;
+      + `<option value="${NEWNAME}">➕ Add a new genus…</option>`;
     $('genusPick').value = selected || '';
   }
 
@@ -988,7 +994,8 @@
     sel.disabled = false;
     const list = genus === OTHER ? [] : speciesFor(genus);
     sel.innerHTML = (list.length ? '<option value="">— choose species —</option>' : '')
-      + list.map((n) => `<option value="${esc(n)}">${esc(n.split(' ').slice(1).join(' '))}</option>`).join('')
+      + list.map((n) => `<option value="${esc(n)}">${esc(n.split(' ').slice(1).join(' '))}${customKind(n) === 'hybrid' ? ' ✚' : customKind(n) ? ' ★' : ''}</option>`).join('')
+      + (genus === OTHER ? '' : `<option value="${NEWNAME}">➕ Add a new species or hybrid…</option>`)
       + `<option value="${OTHER}">Not in the list — type the name…</option>`;
     sel.value = selected || (list.length ? '' : OTHER);
   }
@@ -1028,6 +1035,7 @@
 
   function knownNameIndex() {
     const map = new Map();
+    state.customNames.forEach((c) => { if (!map.has(normText(c.name))) map.set(normText(c.name), { name: c.name, plant: null, custom: c }); });
     Object.values(checklist()).flat().forEach((n) => {
       if (!map.has(normText(n))) map.set(normText(n), { name: n, plant: null });
     });
@@ -1059,6 +1067,13 @@
     if (!val) { el.innerHTML = ''; return; }
     const hit = knownNameIndex().get(normText(val));
     const ownId = $('recordId').value;
+    if (hit && hit.custom) {
+      el.classList.add('ok');
+      el.innerHTML = hit.custom.kind === 'hybrid'
+        ? `✓ ${esc(L('Your own hybrid', 'Jou eie baster'))}${hit.custom.parentage ? ` (${esc(hit.custom.parentage)})` : ''}.`
+        : `✓ ${esc(L('In your own list (added by you).', 'In jou eie lys (deur jou bygevoeg).'))}`;
+      return;
+    }
     if (hit) {
       const isSelf = Boolean(hit.plant && hit.plant.id === ownId && hit.plant.scientificName === val);
       const ref = state.plants.find((p) => p.status === 'reference' && normText(p.scientificName) === normText(val) && p.id !== ownId);
@@ -1419,7 +1434,7 @@
     const doEnh = enh.on && opts.enhance !== false;
     for (const f of files) {
       try {
-        const ph = { id: uuid(), label, dataUrl: '', eventId, macro, takenAt: todayISO() };
+        const ph = { id: uuid(), label, dataUrl: '', eventId, macro, takenAt: opts.live ? todayISO() : ((await photoDate(f)) || todayISO()) };
         if (doEnh) {
           const r = await processPhoto(f, macro, label, opts.keepOriginal);
           ph.dataUrl = r.dataUrl;
@@ -1856,6 +1871,7 @@
     $('flowerTitle').textContent = plant.scientificName + (state.advanced && plant.plantCode ? ` · ${plant.plantCode}` : '');
     $('flowerDate').value = todayISO();
     $('flowerNote').value = '';
+    $('flowerDateHint').classList.add('hidden');
     renderFlowerShots();
     $('flowerDialog').showModal();
   }
@@ -1863,6 +1879,16 @@
   function addFlowerShots(photos) {
     state.flowerShots.push(...photos);
     renderFlowerShots();
+  }
+  function addFlowerGalleryShots(photos) {
+    addFlowerShots(photos);
+    const dates = photos.map((ph) => ph.takenAt).filter(Boolean).sort();
+    const d = dates[0] || '';
+    if (d && d !== todayISO()) {
+      $('flowerDate').value = d;
+      $('flowerDateHint').textContent = L(`📅 Date taken from the photo (${fmtDate(d)}). Change it if needed.`, `📅 Datum uit die foto geneem (${fmtDate(d)}). Verander dit as nodig.`);
+      $('flowerDateHint').classList.remove('hidden');
+    }
   }
 
   function renderFlowerShots() {
@@ -2132,7 +2158,7 @@
   const FULL_CSV_COLS = [
     'id', 'plantCode', 'status', 'family', 'genus', 'scientificName', 'author', 'acceptedName',
     'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock', 'dormancy',
-    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'forSale', 'forSaleQty', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
+    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'hybrid', 'parentage', 'forSale', 'forSaleQty', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
     'sourceLegality', 'permitNumber', 'citesAppendix', 'sensitiveLocality',
     'lossDate', 'lossCause', 'lossNotes', 'favourite'
   ];
@@ -2223,6 +2249,7 @@
         incomingProducts = Array.isArray(parsed.products) ? parsed.products : [];
         if (parsed.codeSeq) state.codeSeq = Math.max(state.codeSeq, Number(parsed.codeSeq) || 0);
         if (parsed.ownerName && !state.ownerName) await saveOwner(parsed.ownerName);
+        if (Array.isArray(parsed.customNames)) await mergeCustomNames(parsed.customNames);
         const backupCode = (parsed.licence && parsed.licence.code) || (typeof parsed.license === 'string' ? parsed.license : '');
         if (backupCode && trialLocked()) {
           const lic = await verifyUnlockCode(backupCode);
@@ -2272,6 +2299,7 @@
       plants: state.plants.map((p) => ({ ...p, photo: '', photos: p.photos.map(({ thumb, ...ph }) => ph) })),
       treatments: state.treatments,
       products: state.products,
+      customNames: state.customNames,
       licence: state.license ? { code: state.license.code } : null
     };
   }
@@ -2519,6 +2547,242 @@
       try { await navigator.share({ title: 'Stapeliad Collector', text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  }
+
+
+  // ---------- v1.7.1: photos from the gallery — is this flowering? ----------
+  // Reads the date the photo was taken (EXIF), else the file's own date.
+  async function exifDate(file) {
+    try {
+      const isJpeg = /jpe?g/i.test(file.type || '') || /\.jpe?g$/i.test(file.name || '');
+      if (!isJpeg) return '';
+      const v = new DataView(await file.slice(0, 262144).arrayBuffer());
+      if (v.byteLength < 12 || v.getUint16(0) !== 0xFFD8) return '';
+      let o = 2;
+      while (o + 4 < v.byteLength) {
+        const marker = v.getUint16(o);
+        if (marker === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+          const t = o + 10;
+          const le = v.getUint16(t) === 0x4949;
+          const g16 = (p) => v.getUint16(p, le);
+          const g32 = (p) => v.getUint32(p, le);
+          const find = (ifd, tag) => {
+            if (ifd + 2 > v.byteLength) return null;
+            const n = g16(ifd);
+            for (let i = 0; i < n; i++) {
+              const e = ifd + 2 + i * 12;
+              if (e + 12 > v.byteLength) return null;
+              if (g16(e) === tag) return e;
+            }
+            return null;
+          };
+          const readStr = (e) => {
+            const cnt = g32(e + 4);
+            const off = cnt > 4 ? t + g32(e + 8) : e + 8;
+            let s = '';
+            for (let i = 0; i < cnt - 1 && off + i < v.byteLength; i++) s += String.fromCharCode(v.getUint8(off + i));
+            return s;
+          };
+          const ifd0 = t + g32(t + 4);
+          let s = '';
+          const exifPtr = find(ifd0, 0x8769);
+          if (exifPtr) {
+            const exif = t + g32(exifPtr + 8);
+            const e = find(exif, 0x9003) || find(exif, 0x9004);
+            if (e) s = readStr(e);
+          }
+          if (!s) { const e = find(ifd0, 0x0132); if (e) s = readStr(e); }
+          const m = s.match(/^(\d{4}):(\d{2}):(\d{2})/);
+          return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+        }
+        if ((marker & 0xFF00) !== 0xFF00) break;
+        o += 2 + v.getUint16(o + 2);
+      }
+    } catch (_) { /* no date */ }
+    return '';
+  }
+  async function photoDate(file) {
+    const ok = (iso) => iso && iso >= '1990-01-01' && iso <= todayISO();
+    const ex = await exifDate(file);
+    if (ok(ex)) return ex;
+    if (file && file.lastModified) {
+      const iso = localISO(new Date(file.lastModified));
+      if (ok(iso)) return iso;
+    }
+    return '';
+  }
+  let flowerAsk = null;
+  function askFlowering(photos) {
+    flowerAsk = photos;
+    const dates = photos.map((ph) => ph.takenAt).filter(Boolean).sort();
+    const d = dates[dates.length - 1] || todayISO();
+    $('faDate').value = d;
+    $('faDate').max = todayISO();
+    $('faCount').textContent = L(`${photos.length} photo${photos.length === 1 ? '' : 's'} added.`, `${photos.length} foto${photos.length === 1 ? '' : '’s'} bygevoeg.`);
+    $('faToday').querySelector('small').textContent = fmtDate(todayISO());
+    $('faDateNote').textContent = d !== todayISO()
+      ? L(`The photo was taken on ${fmtDate(d)}.`, `Die foto is op ${fmtDate(d)} geneem.`)
+      : L('Pick the day it flowered.', 'Kies die dag toe dit geblom het.');
+    $('flowerAskDialog').showModal();
+  }
+  function linkToFlowering(photos, date) {
+    let ev = workingFlowerLog.find((e) => e.date === date);
+    if (!ev) {
+      ev = { id: uuid(), date, note: '' };
+      workingFlowerLog.push(ev);
+    }
+    photos.forEach((ph) => { ph.eventId = ev.id; });
+    renderPhotoGallery();
+    renderFlowerLog();
+    showNotice(L(`🌸 Flowering on ${fmtDate(date)} recorded with ${photos.length} photo${photos.length === 1 ? '' : 's'} — it is saved when you tap Save.`,
+      `🌸 Blom op ${fmtDate(date)} aangeteken met ${photos.length} foto${photos.length === 1 ? '' : '’s'} — dit word gestoor wanneer jy op Stoor tik.`));
+  }
+  function wireFlowerAsk() {
+    const dlg = $('flowerAskDialog');
+    const done = () => { flowerAsk = null; dlg.close(); };
+    $('faToday').addEventListener('click', () => { if (flowerAsk) linkToFlowering(flowerAsk, todayISO()); done(); });
+    $('faOnDate').addEventListener('click', () => {
+      const d = $('faDate').value;
+      if (!d) { $('faDate').focus(); return; }
+      if (flowerAsk) linkToFlowering(flowerAsk, d);
+      done();
+    });
+    $('faNo').addEventListener('click', done);
+    dlg.addEventListener('cancel', () => { flowerAsk = null; });
+    $('flowerGalleryInput').addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])];
+      e.target.value = '';
+      if (!files.length) return;
+      const label = state.flowerGalleryLabel || 'Flower face';
+      addFlowerGalleryShots(await filesToPhotos(files, label));
+    });
+    $('flowerGalleryBtn').addEventListener('click', () => $('flowerGalleryInput').click());
+  }
+
+  // ---------- v1.7.1: your own genus, species and hybrid names ----------
+  const NEWNAME = '__newname';
+  function normalizeCustomNames(list) {
+    return (Array.isArray(list) ? list : []).map((c) => ({
+      genus: String(c.genus || '').replace(/\s+/g, ' ').trim(),
+      name: String(c.name || '').replace(/\s+/g, ' ').trim(),
+      kind: c.kind === 'hybrid' ? 'hybrid' : 'species',
+      parentage: String(c.parentage || '').trim(),
+      addedAt: String(c.addedAt || '')
+    })).filter((c) => c.genus && c.name);
+  }
+  async function mergeCustomNames(list) {
+    const have = new Set(state.customNames.map((c) => normText(c.name)));
+    normalizeCustomNames(list).forEach((c) => { if (!have.has(normText(c.name))) { state.customNames.push(c); have.add(normText(c.name)); } });
+    await saveMeta('customNames', state.customNames);
+  }
+  function customKind(name) {
+    const c = state.customNames.find((x) => normText(x.name) === normText(name));
+    return c ? c.kind : '';
+  }
+  function isHybridName(name) { return /\s[×x]\s|^×|\s×|\bhybrid\b|\bbaster\b|['‘’"“”]/i.test(String(name || '')); }
+  function hybridInfoFor(name, existing) {
+    const c = state.customNames.find((x) => normText(x.name) === normText(name));
+    if (c) return { hybrid: c.kind === 'hybrid', parentage: c.kind === 'hybrid' ? (c.parentage || (existing && existing.parentage) || '') : '' };
+    const h = isHybridName(name);
+    return { hybrid: h, parentage: h ? ((existing && existing.parentage) || '') : '' };
+  }
+  let newNameFrom = 'species';
+  function openNewName(from) {
+    newNameFrom = from;
+    const g = $('genus').value.trim() && $('genusPick').value !== NEWNAME ? $('genus').value.trim() : '';
+    $('nnGenus').value = from === 'genus' ? '' : g;
+    $('nnGenusList').innerHTML = pickerGenera().map((x) => `<option value="${esc(x)}">`).join('');
+    $('nnEpithet').value = '';
+    $('nnHybName').value = '';
+    $('nnMother').value = '';
+    $('nnFather').value = '';
+    $('nnParentList').innerHTML = [...knownNameIndex().values()].map((x) => `<option value="${esc(x.name)}">`).join('');
+    document.querySelector('input[name="nnKind"][value="species"]').checked = true;
+    $('nnTitle').textContent = from === 'genus' ? L('Add a new genus', 'Voeg ’n nuwe genus by') : L('Add a new species or hybrid', 'Voeg ’n nuwe spesie of baster by');
+    renderNewName();
+    $('newNameDialog').showModal();
+    setTimeout(() => (from === 'genus' || !g ? $('nnGenus') : $('nnEpithet')).focus(), 50);
+  }
+  function newNameValue() {
+    const kind = document.querySelector('input[name="nnKind"]:checked').value;
+    let genus = $('nnGenus').value.replace(/\s+/g, ' ').trim();
+    genus = genus.startsWith('×') ? '× ' + tidyName(genus.replace(/^×\s*/, '')) : tidyName(genus.split(' ')[0]);
+    const short = (n) => String(n || '').trim();
+    if (kind === 'species') {
+      const ep = $('nnEpithet').value.trim().toLowerCase().replace(/\s+/g, ' ');
+      return { kind, genus, name: genus && ep ? `${genus} ${ep}` : '', parentage: '' };
+    }
+    const mother = short($('nnMother').value);
+    const father = short($('nnFather').value);
+    const parentage = mother || father ? `${mother || '?'} × ${father || '?'}` : '';
+    let hyb = $('nnHybName').value.trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '');
+    let name = '';
+    if (genus && hyb) name = `${genus} '${hyb}'`;
+    else if (genus && (mother || father)) {
+      const strip = (n) => (n.startsWith(genus + ' ') ? n.slice(genus.length + 1) : n);
+      name = `${genus} ${strip(mother || '?')} × ${strip(father || '?')}`;
+    } else if (genus) name = `${genus} hybrid`;
+    return { kind, genus, name, parentage };
+  }
+  function renderNewName() {
+    const kind = document.querySelector('input[name="nnKind"]:checked').value;
+    $('nnSpeciesBox').classList.toggle('hidden', kind !== 'species');
+    $('nnHybridBox').classList.toggle('hidden', kind !== 'hybrid');
+    const v = newNameValue();
+    const known = v.name && knownNameIndex().get(normText(v.name));
+    $('nnPreview').innerHTML = v.name
+      ? `${esc(L('It will be called:', 'Dit sal heet:'))} <strong><em>${esc(v.name)}</em></strong>${v.kind === 'hybrid' ? ` <span class="si-tag hybrid-tag">✚ ${esc(L('Hybrid', 'Baster'))}</span>` : ''}${known ? `<br><small>${esc(L('This name is already in your list.', 'Hierdie naam is reeds in jou lys.'))}</small>` : ''}`
+      : esc(L('Type a genus and a name.', 'Tik ’n genus en ’n naam.'));
+    $('nnSave').disabled = !v.name;
+  }
+  async function saveNewName() {
+    const v = newNameValue();
+    if (!v.name) return;
+    if (!knownNameIndex().has(normText(v.name))) {
+      state.customNames.push({ ...v, addedAt: todayISO() });
+      await saveMeta('customNames', state.customNames);
+    }
+    $('newNameDialog').close();
+    $('genus').value = v.genus;
+    $('scientificName').value = v.name;
+    syncPickersFromFields();
+    afterNameChange();
+    renderMyNames();
+    showNotice(L(`“${v.name}” is now in your list.`, `“${v.name}” is nou in jou lys.`));
+  }
+  function cancelNewName() {
+    $('newNameDialog').close();
+    syncPickersFromFields();
+  }
+  function renderMyNames() {
+    const box = $('nnMine');
+    if (!box) return;
+    box.innerHTML = state.customNames.length
+      ? state.customNames.map((c, i) => `<li><em>${esc(c.name)}</em>${c.kind === 'hybrid' ? ' ✚' : ''}${c.parentage ? ` <small>(${esc(c.parentage)})</small>` : ''}
+          <button type="button" class="smallbtn" data-del-name="${i}" aria-label="Remove">×</button></li>`).join('')
+      : `<li class="muted">${esc(L('None yet.', 'Nog geen nie.'))}</li>`;
+    $('nnMineCount').textContent = String(state.customNames.length);
+  }
+  function wireNewName() {
+    ['nnGenus', 'nnEpithet', 'nnHybName', 'nnMother', 'nnFather'].forEach((id) => $(id).addEventListener('input', renderNewName));
+    document.querySelectorAll('input[name="nnKind"]').forEach((r) => r.addEventListener('change', renderNewName));
+    $('nnSave').addEventListener('click', saveNewName);
+    $('nnCancel').addEventListener('click', cancelNewName);
+    $('newNameDialog').addEventListener('cancel', () => setTimeout(syncPickersFromFields, 0));
+    $('nnMine').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-del-name]');
+      if (!b) return;
+      const c = state.customNames[Number(b.dataset.delName)];
+      if (!c) return;
+      const used = state.plants.some((p) => normText(p.scientificName) === normText(c.name));
+      if (!window.confirm(used
+        ? L(`Remove “${c.name}” from your list? Plants with this name keep it.`, `Verwyder “${c.name}” uit jou lys? Plante met hierdie naam hou dit.`)
+        : L(`Remove “${c.name}” from your list?`, `Verwyder “${c.name}” uit jou lys?`))) return;
+      state.customNames.splice(Number(b.dataset.delName), 1);
+      await saveMeta('customNames', state.customNames);
+      renderMyNames();
+    });
+    renderMyNames();
   }
 
   async function exportJSON() {
@@ -3108,6 +3372,7 @@
 
     $('genusPick').addEventListener('change', () => {
       const g = $('genusPick').value;
+      if (g === NEWNAME) { openNewName('genus'); return; }
       if (g === OTHER) {
         $('genus').classList.remove('hidden');
         $('genus').value = '';
@@ -3124,6 +3389,7 @@
     });
     $('speciesPick').addEventListener('change', () => {
       const v = $('speciesPick').value;
+      if (v === NEWNAME) { openNewName('species'); return; }
       if (v === OTHER) {
         const g = $('genus').value.trim();
         if (!$('scientificName').value.trim() && g) $('scientificName').value = g + ' ';
@@ -3169,6 +3435,7 @@
       workingPhotos.push(...added);
       e.target.value = '';
       renderPhotoGallery();
+      if (added.length) askFlowering(added);
     });
 
     const galleryClick = (e) => {
@@ -3387,6 +3654,7 @@
         gps: $('gps').value,
         quantity: $('quantity').value,
         colourForm: $('colourForm').value,
+        ...hybridInfoFor(sci, existing),
         forSale: $('forSale').checked,
         forSaleQty: $('forSaleQty').value,
         notes: $('notes').value,
@@ -4737,7 +5005,7 @@
       state.memoryOnly = true;
     }
 
-    const [plants, treatments, savedView, heroCollapsed, guideOpen, products, codeSeq, migrateDismissed, ownerName, advanced, welcomeDone] = await Promise.all([
+    const [plants, treatments, savedView, heroCollapsed, guideOpen, products, codeSeq, migrateDismissed, ownerName, advanced, welcomeDone, customNames] = await Promise.all([
       dbGetAll('plants'),
       dbGetAll('treatments'),
       loadMeta('view', 'cards'),
@@ -4748,8 +5016,10 @@
       loadMeta('migrateDismissed', false),
       loadMeta('ownerName', ''),
       loadMeta('advanced', false),
-      loadMeta('welcomeDone', false)
+      loadMeta('welcomeDone', false),
+      loadMeta('customNames', [])
     ]);
+    state.customNames = normalizeCustomNames(customNames);
 
     state.plants = plants.map(normalizePlant);
     state.treatments = treatments.map(normalizeTreatment);
@@ -4816,6 +5086,8 @@
       $('migrateBar').classList.remove('hidden');
     }
     wireMove();
+    wireFlowerAsk();
+    wireNewName();
     wireInstallScreen();
     await checkSharedBackup();
     registerSW();
