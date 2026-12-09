@@ -827,6 +827,32 @@
     </div>
     <p id="camExpNote" class="cam-note hidden">Exposure is set a little darker so white and yellow flowers keep their detail.</p>
     <p id="camHint" class="treatnote cam-hint" aria-live="polite"></p>
+    <div class="cam-review hidden" id="camReview" role="dialog" aria-modal="true" aria-label="Review photo">
+      <div class="rv-top">
+        <button type="button" class="rv-x" id="rvClose" aria-label="Close">✕</button>
+        <span id="rvCount">Photo 1 of 1</span>
+        <span class="rv-zoomctl">
+          <button type="button" id="rvOut" aria-label="Zoom out">−</button>
+          <button type="button" id="rvIn" aria-label="Zoom in">＋</button>
+        </span>
+      </div>
+      <div class="rv-stage" id="rvStage">
+        <img id="rvImg" alt="Photo just taken" draggable="false">
+        <button type="button" class="rv-nav prev" id="rvPrev" aria-label="Previous photo">‹</button>
+        <button type="button" class="rv-nav next" id="rvNext" aria-label="Next photo">›</button>
+        <span class="rv-tip" id="rvTip">Pinch or double-tap to zoom</span>
+      </div>
+      <div class="rv-bottom">
+        <div class="rv-seg" id="rvSeg" role="group" aria-label="Which version">
+          <button type="button" id="rvEnh" aria-pressed="true">✨ Enhanced</button>
+          <button type="button" id="rvOrig" aria-pressed="false">Original</button>
+        </div>
+        <div class="rv-actions">
+          <button type="button" class="btn rv-del" id="rvDelete">🗑 Delete</button>
+          <button type="button" class="btn rv-keep" id="rvKeep">✓ Keep</button>
+        </div>
+      </div>
+    </div>
     <p id="cameraStatus" class="treatnote"></p>
     <div id="camThumbs" class="flower-thumbs"></div>
   </div>

@@ -1492,6 +1492,7 @@
   }
 
   function stopCamera() {
+    closeReview();
     stopMotion();
     if (cancelWait) cancelWait();
     hideRing();
@@ -1710,23 +1711,81 @@
       <img src="${safeImageUrl(ph.dataUrl)}" alt="${esc(ph.label)}">${enhOriginals.has(ph) ? '<span class="cam-badge">✨</span>' : ''}</button>`;
   }
 
-  function toggleCamPhoto(id) {
-    const ph = (cam.photos || []).find((p) => p.id === id);
-    const pair = ph && enhOriginals.get(ph);
-    if (!pair) return;
-    const showingOrig = ph.dataUrl === pair.orig;
-    ph.dataUrl = showingOrig ? pair.enh : pair.orig;
-    makeThumb(ph.dataUrl).then((th) => { if (th) ph.thumb = th; });
-    const btn = $('camThumbs').querySelector(`[data-cam-ph="${CSS.escape(id)}"]`);
-    if (btn) {
-      btn.querySelector('img').src = safeImageUrl(ph.dataUrl);
-      const b = btn.querySelector('.cam-badge'); if (b) b.textContent = showingOrig ? '✨' : 'Original';
-      btn.classList.toggle('orig', !showingOrig);
-    }
-    $('camHint').textContent = showingOrig ? 'Showing the enhanced photo.' : 'Showing the original. Tap again for the enhanced photo.';
+  function refreshPhotoLists() {
     try { renderPhotoGallery(); } catch (_) { /* form not open */ }
     try { renderFlowerShots(); } catch (_) { /* flowering dialog not open */ }
   }
+
+  // Switch a just-taken photo between its enhanced and original version.
+  function setCamVersion(ph, wantOriginal) {
+    const pair = enhOriginals.get(ph);
+    if (!pair) return;
+    const next = wantOriginal ? pair.orig : pair.enh;
+    if (ph.dataUrl === next) return;
+    ph.dataUrl = next;
+    makeThumb(ph.dataUrl).then((th) => { if (th) ph.thumb = th; refreshPhotoLists(); });
+    const btn = $('camThumbs').querySelector(`[data-cam-ph="${CSS.escape(ph.id)}"]`);
+    if (btn) {
+      btn.querySelector('img').src = safeImageUrl(ph.dataUrl);
+      const b = btn.querySelector('.cam-badge'); if (b) b.textContent = wantOriginal ? 'Original' : '✨';
+      btn.classList.toggle('orig', wantOriginal);
+    }
+    refreshPhotoLists();
+  }
+
+  function deleteCamPhoto(ph) {
+    cam.photos = (cam.photos || []).filter((p) => p !== ph);
+    const wi = workingPhotos.findIndex((p) => p === ph || p.id === ph.id);
+    if (wi >= 0) workingPhotos.splice(wi, 1);
+    if (Array.isArray(state.flowerShots)) {
+      const fi = state.flowerShots.findIndex((p) => p === ph || p.id === ph.id);
+      if (fi >= 0) state.flowerShots.splice(fi, 1);
+    }
+    enhOriginals.delete(ph);
+    cam.count = Math.max(0, cam.count - 1);
+    const btn = $('camThumbs').querySelector(`[data-cam-ph="${CSS.escape(ph.id)}"]`);
+    if (btn) btn.remove();
+    refreshPhotoLists();
+  }
+
+  // ---------- review screen: zoom, compare, keep or delete ----------
+  const rv = { i: 0, s: 1, x: 0, y: 0, pts: new Map(), pinch: null, lastTap: 0, moved: false };
+  function rvPhoto() { return (cam.photos || [])[rv.i]; }
+  function rvApply() {
+    const st = $('rvStage'), W = st.clientWidth, H = st.clientHeight;
+    const mx = (rv.s - 1) * W / 2, my = (rv.s - 1) * H / 2;
+    rv.x = Math.max(-mx, Math.min(mx, rv.x)); rv.y = Math.max(-my, Math.min(my, rv.y));
+    $('rvImg').style.transform = `translate(${rv.x}px, ${rv.y}px) scale(${rv.s})`;
+  }
+  function rvZoom(s, cx, cy) {
+    const st = $('rvStage').getBoundingClientRect();
+    const ns = Math.max(1, Math.min(6, s));
+    if (cx == null) { cx = st.width / 2; cy = st.height / 2; }
+    const px = cx - st.width / 2, py = cy - st.height / 2;   // keep the point under the finger in place
+    rv.x = px - (px - rv.x) * (ns / rv.s); rv.y = py - (py - rv.y) * (ns / rv.s);
+    rv.s = ns; if (ns === 1) { rv.x = 0; rv.y = 0; }
+    rvApply();
+  }
+  function rvShow() {
+    const list = cam.photos || [], ph = rvPhoto();
+    if (!ph) { closeReview(); return; }
+    rv.s = 1; rv.x = 0; rv.y = 0;
+    $('rvImg').src = safeImageUrl(ph.dataUrl);
+    $('rvImg').style.transform = '';
+    $('rvCount').textContent = `Photo ${rv.i + 1} of ${list.length}`;
+    $('rvPrev').hidden = rv.i <= 0; $('rvNext').hidden = rv.i >= list.length - 1;
+    const pair = enhOriginals.get(ph), isOrig = Boolean(pair) && ph.dataUrl === pair.orig;
+    $('rvSeg').classList.toggle('hidden', !pair);
+    $('rvEnh').setAttribute('aria-pressed', String(!isOrig)); $('rvOrig').setAttribute('aria-pressed', String(isOrig));
+  }
+  function openReview(id) {
+    const i = (cam.photos || []).findIndex((p) => p.id === id);
+    if (i < 0) return;
+    rv.i = i; $('camReview').classList.remove('hidden'); rvShow();
+    $('rvTip').classList.remove('hidden'); setTimeout(() => $('rvTip').classList.add('hidden'), 2500);
+    $('rvKeep').focus();
+  }
+  function closeReview() { $('camReview').classList.add('hidden'); rv.pts.clear(); rv.pinch = null; }
 
   async function takeCamPhoto() {
     if (!cam.track || cam.busy) return;
@@ -1765,7 +1824,7 @@
         const notes = [];
         if (shaky) notes.push('⚠ The phone moved while taking this one, so it may be blurry. Take another?');
         else if (burst) notes.push(`Sharpest of ${burst.n} quick shots kept.`);
-        if (photos.some((p) => enhOriginals.has(p))) notes.push('Enhanced. Tap a photo below to compare with the original.');
+        notes.push('Tap a photo below to zoom in, compare or delete it.');
         $('camHint').textContent = notes.join(' ');
         $('camHint').classList.toggle('warn', shaky);
         $('cameraStatus').innerHTML = `${cam.count} photo${cam.count === 1 ? '' : 's'} added (${esc(cam.label)}). Take another, switch type, or tap <strong>Done</strong>.`;
@@ -2984,7 +3043,68 @@
     $('takeMacroBtn').addEventListener('click', () => openCamera({ label: MACRO_LABEL, title: camTitle(), onPhotos: addWorkingPhotos }));
     document.querySelectorAll('[data-cam-label]').forEach((b) => b.addEventListener('click', () => setCamLabel(b.dataset.camLabel)));
     $('camShutter').addEventListener('click', onShutter);
-    $('camThumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-cam-ph]'); if (b) toggleCamPhoto(b.dataset.camPh); });
+    $('camThumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-cam-ph]'); if (b) openReview(b.dataset.camPh); });
+    $('rvClose').addEventListener('click', closeReview);
+    $('cameraDialog').addEventListener('cancel', (e) => {
+      if (!$('camReview').classList.contains('hidden')) { e.preventDefault(); closeReview(); }
+    });
+    $('rvKeep').addEventListener('click', closeReview);
+    $('rvIn').addEventListener('click', () => rvZoom(rv.s * 1.6));
+    $('rvOut').addEventListener('click', () => rvZoom(rv.s / 1.6));
+    $('rvPrev').addEventListener('click', () => { if (rv.i > 0) { rv.i--; rvShow(); } });
+    $('rvNext').addEventListener('click', () => { if (rv.i < (cam.photos || []).length - 1) { rv.i++; rvShow(); } });
+    $('rvEnh').addEventListener('click', () => { const ph = rvPhoto(); if (ph) { setCamVersion(ph, false); rvShow(); } });
+    $('rvOrig').addEventListener('click', () => { const ph = rvPhoto(); if (ph) { setCamVersion(ph, true); rvShow(); } });
+    $('rvDelete').addEventListener('click', () => {
+      const ph = rvPhoto(); if (!ph) return;
+      deleteCamPhoto(ph);
+      $('camHint').classList.remove('warn');
+      $('camHint').textContent = 'Photo deleted.';
+      if (!(cam.photos || []).length) { closeReview(); return; }
+      rv.i = Math.min(rv.i, cam.photos.length - 1); rvShow();
+    });
+    $('camReview').addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeReview(); }
+      else if (e.key === 'ArrowLeft') $('rvPrev').click();
+      else if (e.key === 'ArrowRight') $('rvNext').click();
+      else if (e.key === '+' || e.key === '=') rvZoom(rv.s * 1.6);
+      else if (e.key === '-') rvZoom(rv.s / 1.6);
+    });
+    const stg = $('rvStage');
+    stg.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.rv-nav')) return;
+      try { stg.setPointerCapture(e.pointerId); } catch (_) { /* not a real pointer */ }
+      rv.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); rv.moved = false;
+      if (rv.pts.size === 2) {
+        const [a, b] = [...rv.pts.values()], r = stg.getBoundingClientRect();
+        rv.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: rv.s, cx: (a.x + b.x) / 2 - r.left, cy: (a.y + b.y) / 2 - r.top };
+      }
+    });
+    stg.addEventListener('pointermove', (e) => {
+      const prev = rv.pts.get(e.pointerId); if (!prev) return;
+      const cur = { x: e.clientX, y: e.clientY }; rv.pts.set(e.pointerId, cur);
+      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) > 2) rv.moved = true;
+      if (rv.pts.size === 2 && rv.pinch) {
+        const [a, b] = [...rv.pts.values()];
+        rvZoom(rv.pinch.s * (Math.hypot(a.x - b.x, a.y - b.y) / rv.pinch.d), rv.pinch.cx, rv.pinch.cy);
+      } else if (rv.pts.size === 1 && rv.s > 1) {
+        rv.x += cur.x - prev.x; rv.y += cur.y - prev.y; rvApply();
+      }
+    });
+    const endPtr = (e) => {
+      if (!rv.pts.has(e.pointerId)) return;
+      rv.pts.delete(e.pointerId);
+      if (rv.pts.size < 2) rv.pinch = null;
+      if (e.type === 'pointerup' && !rv.moved && rv.pts.size === 0) {
+        const now = Date.now();
+        if (now - rv.lastTap < 320) {
+          const r = stg.getBoundingClientRect();
+          rvZoom(rv.s > 1 ? 1 : 2.5, e.clientX - r.left, e.clientY - r.top); rv.lastTap = 0;
+        } else rv.lastTap = now;
+      }
+    };
+    stg.addEventListener('pointerup', endPtr); stg.addEventListener('pointercancel', endPtr);
+    stg.addEventListener('wheel', (e) => { e.preventDefault(); const r = stg.getBoundingClientRect(); rvZoom(rv.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     $('camEnhance').addEventListener('click', () => { enh.on = !enh.on; saveEnh(); syncCamOpts(); });
     $('camSteady').addEventListener('click', () => { camOpts.steady = !camOpts.steady; saveCamOpts(); syncCamOpts(); });
     $('camTimer').addEventListener('click', () => { camOpts.timer = !camOpts.timer; saveCamOpts(); syncCamOpts(); });

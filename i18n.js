@@ -914,9 +914,24 @@
     'Showing the original. Tap again for the enhanced photo.': 'Wys die oorspronklike. Tik weer vir die verbeterde foto.',
     'Enhanced. Tap a photo below to compare with the original.': 'Verbeter. Tik op ’n foto hieronder om met die oorspronklike te vergelyk.',
     'Exposure is set a little darker so white and yellow flowers keep their detail.': 'Die beligting is effens donkerder gestel sodat wit en geel blomme hul detail behou.',
-    '⚠ The phone moved while taking this one, so it may be blurry. Take another?': '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een?'
+    '⚠ The phone moved while taking this one, so it may be blurry. Take another?': '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een?',
+    'Tap a photo below to zoom in, compare or delete it.': 'Tik op ’n foto hieronder om in te zoem, te vergelyk of dit te skrap.',
+    'Pinch or double-tap to zoom': 'Knyp of dubbeltik om te zoem',
+    '✨ Enhanced': '✨ Verbeter',
+    '🗑 Delete': '🗑 Skrap',
+    '✓ Keep': '✓ Hou',
+    'Photo deleted.': 'Foto geskrap.',
+    'Photo just taken': 'Foto pas geneem',
+    'Review photo': 'Bekyk foto',
+    'Zoom in': 'Zoem in',
+    'Zoom out': 'Zoem uit',
+    'Previous photo': 'Vorige foto',
+    'Next photo': 'Volgende foto'
   });
   AF_PAT.unshift(
+    [/^Photo (\d+) of (\d+)$/, 'Foto $1 van $2'],
+    [/^Sharpest of (\d+) quick shots kept\. Tap a photo below to zoom in, compare or delete it\.$/, 'Skerpste van $1 vinnige skote behou. Tik op ’n foto hieronder om in te zoem, te vergelyk of dit te skrap.'],
+    [/^⚠ The phone moved while taking this one, so it may be blurry\. Take another\? Tap a photo below to zoom in, compare or delete it\.$/, '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een? Tik op ’n foto hieronder om in te zoem, te vergelyk of dit te skrap.'],
     [/^Sharpest of (\d+) quick shots kept\. Enhanced\. Tap a photo below to compare with the original\.$/, 'Skerpste van $1 vinnige skote behou. Verbeter. Tik op ’n foto hieronder om met die oorspronklike te vergelyk.'],
     [/^Sharpest of (\d+) quick shots kept\.$/, 'Skerpste van $1 vinnige skote behou.'],
     [/^⚠ The phone moved while taking this one, so it may be blurry\. Take another\? Enhanced\. Tap a photo below to compare with the original\.$/, '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een? Verbeter. Tik op ’n foto hieronder om met die oorspronklike te vergelyk.']
