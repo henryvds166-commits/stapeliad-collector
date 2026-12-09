@@ -721,3 +721,34 @@ footer{font-size:13px}
 .stepper input{width:90px;text-align:center;font-size:20px;font-weight:700}
 .sale-qty small{color:var(--muted);font-size:14px}
 .btn.wa-btn:disabled{opacity:.5;cursor:default}
+
+/* ================= v1.6.8 enhance, steady shot, timer ================= */
+.cam-opts{display:flex;gap:8px;flex-wrap:wrap}
+.cam-opts .toggle{min-height:40px;padding:8px 12px;font-size:12.5px;font-weight:650}
+.cam-opts .toggle[aria-pressed=false]{opacity:.75}
+.smallbtn.toggle.active{background:#e8f3dc;border-color:#8fbf62;color:#1f3a12}
+.cam-style{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.cam-style label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;color:#33413a}
+.cam-style label{flex-wrap:wrap;max-width:100%}
+.cam-style select{font-size:14px;padding:6px 8px;min-width:0;width:min(240px,62vw)}
+.cam-style input[type=range]{accent-color:#3f7a2a}
+.cam-style input[type=range]{width:140px}
+.cam-style.dim{opacity:.45}
+.cam-note{margin:0;font-size:12px;color:#4c5a52}
+.cam-hint{min-height:1.2em}
+.cam-hint.warn{color:#9a5b00;font-weight:650}
+.flower-thumbs .cam-thumb{position:relative;border:2px solid transparent;border-radius:8px;padding:0;background:none;cursor:pointer;line-height:0}
+.flower-thumbs .cam-thumb img{display:block}
+.flower-thumbs .cam-thumb.orig{border-color:#e6c95e}
+.cam-badge{position:absolute;right:3px;bottom:3px;background:#000b;color:#fff;font-size:10px;line-height:1.3;padding:1px 5px;border-radius:6px}
+.steady-ring{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.steady-ring svg{position:absolute;width:min(46%,220px);aspect-ratio:1;transform:rotate(-90deg)}
+.steady-ring circle{fill:none;stroke-width:6}
+.steady-ring .track{stroke:#ffffff40}
+.steady-ring .fill{stroke:#a8d65e;stroke-linecap:round;stroke-dasharray:276.46;stroke-dashoffset:276.46;transition:stroke-dashoffset .12s linear}
+.steady-ring span{position:relative;background:#000a;color:#fff;font-weight:750;font-size:15px;padding:6px 12px;border-radius:999px}
+@media (prefers-reduced-motion:reduce){.steady-ring .fill{transition:none}}
+
+/* ================= v1.6.9 speed ================= */
+.plant-card{content-visibility:auto;contain-intrinsic-size:auto 330px}
+.group-lazy{min-height:4px}

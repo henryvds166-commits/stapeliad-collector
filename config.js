@@ -1,7 +1,7 @@
 window.APP_CONFIG = {
   brandName: 'STAPELIAD COLLECTOR',
   brandTag: 'MY STAPELIAD COLLECTION',
-  footerName: 'Stapeliad Collector v1.6.7',
+  footerName: 'Stapeliad Collector v1.6.9',
   footerNote: 'Offline-first IndexedDB · Zero tracking',
   dbName: 'stapeliads-research-explorer',
   dbVersion: 1,
@@ -29,5 +29,12 @@ window.APP_CONFIG = {
   importPhotoDimension: 900,   // photos brought in from an Excel list are made smaller to save space
   photoQuality: 0.82,
   maxMacroDimension: 2400,
-  macroQuality: 0.9
+  macroQuality: 0.9,
+  // ---- v1.6.8 photo enhancement & steady shot ----
+  enhanceDefault: true,      // ✨ Enhance starts switched on (natural colour, automatic brightness)
+  cameraExposureComp: -0.7,  // in-app camera: a little darker for flowers & macro, where the phone allows it
+  stemExposureComp: -0.3,    // ... and for stem / habit photos
+  steadyThreshold: 4,        // steady shot waits until the phone turns less than this (degrees per second)
+  shakeWarn: 12,             // warn "may be blurry" above this movement at the moment of the photo
+  burstFrames: 4             // macro: take this many quick frames and keep the sharpest
 };

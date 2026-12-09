@@ -791,6 +791,10 @@
     <div class="camera-guide hidden" id="macroGuide"></div>
     <span class="camera-mode" id="cameraMode">Flower face</span>
     <div class="camera-flash" id="cameraFlash"></div>
+    <div class="steady-ring hidden" id="steadyRing" aria-live="polite">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="steadyFill"/></svg>
+      <span id="steadyTxt">Hold still…</span>
+    </div>
   </div>
   <div class="camera-controls">
     <div class="seg cam-seg" role="group" aria-label="Photo type">
@@ -804,6 +808,25 @@
       <label id="focusWrap" class="hidden">Focus <span class="range-ends">near</span><input type="range" id="camFocus" step="0.001"><span class="range-ends">far</span></label>
       <button type="button" id="camTorch" class="smallbtn hidden">💡 Light</button>
     </div>
+    <div class="cam-opts">
+      <button type="button" id="camEnhance" class="smallbtn toggle" aria-pressed="true">✨ Enhance: On</button>
+      <button type="button" id="camSteady" class="smallbtn toggle" aria-pressed="true">✋ Steady shot: On</button>
+      <button type="button" id="camTimer" class="smallbtn toggle" aria-pressed="false">⏱ 2 s timer: Off</button>
+    </div>
+    <div class="cam-style adv" id="camStyleWrap">
+      <label>Look
+        <select id="camStyle">
+          <option value="auto">Natural (recommended)</option>
+          <option value="crisp">Extra crisp detail</option>
+          <option value="rich">Rich colour</option>
+          <option value="dark">Dark background</option>
+          <option value="green">Green fix — display only, not for ID</option>
+        </select>
+      </label>
+      <label>Strength <input type="range" id="camAmount" min="0" max="100" step="5" value="100"></label>
+    </div>
+    <p id="camExpNote" class="cam-note hidden">Exposure is set a little darker so white and yellow flowers keep their detail.</p>
+    <p id="camHint" class="treatnote cam-hint" aria-live="polite"></p>
     <p id="cameraStatus" class="treatnote"></p>
     <div id="camThumbs" class="flower-thumbs"></div>
   </div>

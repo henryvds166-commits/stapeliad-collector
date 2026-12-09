@@ -1,6 +1,34 @@
-# Stapeliad Collector — Version 1.6.7
+# Stapeliad Collector — Version 1.6.9
 
 *(formerly Stapeliads Research Explorer)*
+
+## What's new in v1.6.9 — fast with big collections
+Tested with 250 plants with photos on a mid-range Android phone (simulated speed):
+- **Small thumbnails on the plant cards.** Each photo now also gets a small 320 px preview (about 11 KB). The plant list shows these instead of the full photos; the full photo still opens when you tap it. Worst pause when clearing a search: **1.9 s → 0.1 s**; scrolling the whole list has no pauses; the app opens in about 0.6 s.
+- **Groups open on demand.** Plants in a closed genus group are only drawn when you open it.
+- **No more double copy of the first photo.** Every plant stored its first photo twice (an old v1.1 field). It is now stored once, which makes the app's storage and **new backups smaller** — up to almost half for plants with one photo.
+- **Thumbnails are left out of backups** (they are rebuilt automatically after a restore), so backups don't grow.
+- **First open after updating:** the app quietly makes thumbnails for your existing photos in the background (about a minute for a few hundred photos). You can keep using it meanwhile; the list may pause briefly until it is done. Nothing is deleted or changed in your photos.
+- Photo sizes are unchanged (1200 px, macros 2400 px): tests showed smaller photos would only save storage, not speed, and they soften the finest corona detail.
+
+---
+
+# Version 1.6.8 notes
+
+## What's new in v1.6.8 — better photos without any editing
+- **✨ Enhance (on by default).** Every photo you take or add from the gallery is cleaned up automatically: clearer detail, less haze, and **automatic brightness** — over-bright photos are brought down and dark ones lifted. **Colours stay true** (no colour shifts), so colour forms and stem colours remain a reliable record. Corona macros get the most fine detail (hairs, papillae); stem / habit photos a gentler touch.
+- **Compare before you keep it.** In the camera, tap a photo in the strip to switch between the enhanced photo and the original. Whichever is showing when you tap **Done** is saved. Only one copy is kept, so backups don't grow.
+- **A little darker in the camera.** Where the phone allows it, the in-app camera now shoots about ⅔ stop darker for flowers and macros (⅓ stop for stems) so white and yellow flowers keep their detail instead of burning out.
+- **✋ Steady shot (on by default).** Tap ● Take photo and the app waits until the phone is held still, then takes the photo itself (a green ring fills while you steady). Tap again to take it at once.
+- **Macro: sharpest of 4.** In 🔬 Macro mode the app takes four quick frames and keeps the sharpest one.
+- **Blur warning.** If the phone moved while the photo was taken: *“The phone moved while taking this one, so it may be blurry. Take another?”*
+- **⏱ 2 s timer** for plants on a table or tripod.
+- **Advanced features → Look:** Natural (recommended), Extra crisp detail, Rich colour, Dark background, and *Green fix — display only, not for ID*, with a Strength slider. In simple mode the app always uses Natural.
+- Photos are enhanced on the device (in `enhance-worker.js`); nothing is uploaded. Settings for all of the above are in `config.js`. Switching ✨ Enhance off brings back the v1.6.7 behaviour exactly. Excel imports are not changed.
+
+---
+
+# Version 1.6.7 notes
 
 ## What's new in v1.6.7 — plants for sale
 - **🛒 For sale? button on every plant card.** Tap it, choose **Yes** or **No**, and set **how many** are for sale with − / +. The button then shows e.g. *🛒 For sale ×2*. The same choice is in the plant form (*🛒 For sale* and *How many for sale?*).

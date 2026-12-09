@@ -216,6 +216,7 @@
           id: String(ph.id || uuid()),
           label: String(ph.label || 'General') === 'Seed pod / tag' ? 'Label / tag' : String(ph.label || 'General'),
           dataUrl: safeImageUrl(ph.dataUrl || ph.photo || ''),
+          thumb: safeImageUrl(ph.thumb || ''),
           eventId: String(ph.eventId || ''),
           macro: Boolean(ph.macro),
           takenAt: String(ph.takenAt || '')
@@ -226,7 +227,8 @@
     } else {
       p.photos = [];
     }
-    p.photo = p.photos[0]?.dataUrl || '';
+    // v1.6.9: the old single "photo" field held a second full copy of the first photo. No longer stored.
+    p.photo = '';
 
     // Flowering log (v1.2). Migrate the single v1.1 "last flowered" date into the log once.
     p.floweringLog = Array.isArray(p.floweringLog)
@@ -704,8 +706,70 @@
     ].filter(Boolean).join('');
   }
 
+  // ---------- v1.6.9 speed: small thumbnails for the plant list ----------
+  const THUMB_MAX = 320;
+  function makeThumb(dataUrl) {
+    return new Promise((resolve) => {
+      const src = safeImageUrl(dataUrl);
+      if (!src) { resolve(''); return; }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const r = Math.min(1, THUMB_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * r)); c.height = Math.max(1, Math.round(img.naturalHeight * r));
+          const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.72));
+        } catch (_) { resolve(''); }
+      };
+      img.onerror = () => resolve('');
+      img.src = src;
+    });
+  }
+  async function addThumbs(photos) {
+    for (const ph of photos) if (ph && ph.dataUrl && !ph.thumb) ph.thumb = await makeThumb(ph.dataUrl);
+    return photos;
+  }
+  // Short blob: addresses for thumbnails keep the list's HTML small (no megabytes of photo text to parse).
+  const thumbUrls = new Map();
+  function thumbSrc(ph) {
+    if (!ph) return '';
+    if (!ph.thumb) return safeImageUrl(ph.dataUrl || '');
+    const key = ph.id + ':' + ph.thumb.length;
+    let u = thumbUrls.get(key);
+    if (!u) {
+      try {
+        const [head, b64] = ph.thumb.split(',');
+        const bin = atob(b64), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        u = URL.createObjectURL(new Blob([bytes], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' }));
+        thumbUrls.set(key, u);
+      } catch (_) { return safeImageUrl(ph.thumb); }
+    }
+    return u;
+  }
+  // Older records get thumbnails once, quietly in the background, then the list redraws.
+  let thumbJob = null;
+  function ensureThumbs() {
+    if (thumbJob) return thumbJob;
+    const todo = state.plants.filter((p) => p.photos.some((ph) => ph.dataUrl && !ph.thumb));
+    if (!todo.length) return Promise.resolve();
+    thumbJob = (async () => {
+      const BATCH = 8;
+      for (let i = 0; i < todo.length; i += BATCH) {
+        const batch = todo.slice(i, i + BATCH);
+        for (const p of batch) await addThumbs(p.photos);
+        try { await dbPutMany('plants', batch); } catch (_) { /* try again next time */ }
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      thumbJob = null;
+      renderCollection();
+    })().catch(() => { thumbJob = null; });
+    return thumbJob;
+  }
+
   function renderCard(p) {
-    const img = safeImageUrl(p.photos[0]?.dataUrl || '');
+    const img = thumbSrc(p.photos[0]);
     const dueCount = treatmentsForPlant(p).filter(isTreatmentDue).length;
     const metaParts = [p.locality && !p.sensitiveLocality ? (window.t ? window.t(p.locality) : p.locality) : '', p.acquiredFrom].filter(Boolean).map(esc).join(' · ');
 
@@ -713,7 +777,7 @@
       <article class="plant-card">
         <div class="plant-image">
           ${img
-            ? `<img src="${img}" alt="${esc(p.scientificName)}" data-zoom-plant="${esc(p.id)}">`
+            ? `<img src="${img}" alt="${esc(p.scientificName)}" data-zoom-plant="${esc(p.id)}" loading="lazy" decoding="async">`
             : `<img class="ph-placeholder" src="brand-icon.jpg" alt="" aria-hidden="true">`}
           ${p.photos.length > 1 ? `<span class="photo-count-badge">${p.photos.length} photos</span>` : ''}
         </div>
@@ -784,12 +848,12 @@
     const sortedGenera = [...byGenus.keys()].sort((a, b) => a.localeCompare(b));
     const autoOpen = sortedGenera.length <= 3 || list.length <= 24 || Boolean($('search').value.trim()) || state.floweredThisYearOnly;
 
+    state.groupItems = byGenus;
     container.innerHTML = sortedGenera.map((g) => {
       const items = byGenus.get(g);
       const isOpen = autoOpen || state.expandedGenera.has(g);
-      const body = state.view === 'list'
-        ? `<div class="plant-list">${items.map(renderRow).join('')}</div>`
-        : `<div class="plant-grid">${items.map(renderCard).join('')}</div>`;
+      // v1.6.9: closed groups are filled in when opened, so a big collection opens quickly
+      const body = isOpen ? groupBody(items) : '<div class="group-lazy"></div>';
       return `
         <details class="genus-group" data-genus="${esc(g)}" ${isOpen ? 'open' : ''}>
           <summary class="genus-title">
@@ -801,7 +865,19 @@
     }).join('');
   }
 
+  function groupBody(items) {
+    return state.view === 'list'
+      ? `<div class="plant-list">${items.map(renderRow).join('')}</div>`
+      : `<div class="plant-grid">${items.map(renderCard).join('')}</div>`;
+  }
+  function fillGroup(d) {
+    const holder = d.querySelector(':scope > .group-lazy');
+    const items = state.groupItems && state.groupItems.get(d.dataset.genus);
+    if (holder && items) holder.outerHTML = groupBody(items);
+  }
+
   function refreshAll() {
+    setTimeout(ensureThumbs, 400);
     if (document.getElementById('saleCount')) renderSaleCount();
     renderLicence();
     renderWelcome();
@@ -1260,13 +1336,99 @@
     });
   }
 
-  async function filesToPhotos(files, label, eventId = '') {
+  // ---------- v1.6.8 photo enhancement (natural colour, automatic brightness) ----------
+  // Runs in enhance-worker.js so the screen stays smooth. Colours are never shifted (true colour forms).
+  const ENH_KEY = 'stapeliad-enhance';
+  const enh = { on: CFG.enhanceDefault !== false, style: 'auto', amount: 100, worker: null, failed: false, seq: 0, waiting: new Map() };
+  try {
+    const s = JSON.parse(localStorage.getItem(ENH_KEY) || 'null');
+    if (s && typeof s === 'object') {
+      if (typeof s.on === 'boolean') enh.on = s.on;
+      if (['auto', 'crisp', 'rich', 'dark', 'green'].includes(s.style)) enh.style = s.style;
+      if (Number.isFinite(s.amount)) enh.amount = Math.max(0, Math.min(100, s.amount));
+    }
+  } catch (_) { /* storage blocked */ }
+  function saveEnh() { try { localStorage.setItem(ENH_KEY, JSON.stringify({ on: enh.on, style: enh.style, amount: enh.amount })); } catch (_) { /* ignore */ } }
+  const enhOriginals = new Map();   // photo object -> { orig, enh } while the camera is open (never saved)
+
+  function enhWorker() {
+    if (enh.worker || enh.failed) return enh.worker;
+    try {
+      enh.worker = new Worker('enhance-worker.js');
+      enh.worker.onmessage = (e) => { const cb = enh.waiting.get(e.data.id); if (cb) { enh.waiting.delete(e.data.id); cb(e.data); } };
+      enh.worker.onerror = () => {
+        enh.failed = true; enh.worker = null;
+        enh.waiting.forEach((cb) => cb({ ok: false })); enh.waiting.clear();
+      };
+    } catch (_) { enh.failed = true; enh.worker = null; }
+    return enh.worker;
+  }
+
+  function enhanceCanvas(canvas, label) {
+    const w = enhWorker();
+    if (!w) return Promise.resolve(false);
+    const ctx = canvas.getContext('2d');
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const style = state.advanced ? enh.style : 'auto';
+    const amount = state.advanced ? enh.amount / 100 : 1;
+    return new Promise((resolve) => {
+      const id = ++enh.seq;
+      const timer = setTimeout(() => { enh.waiting.delete(id); resolve(false); }, 45000);
+      enh.waiting.set(id, (m) => {
+        clearTimeout(timer);
+        if (m.ok) { ctx.putImageData(new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h), 0, 0); resolve(true); } else resolve(false);
+      });
+      try { w.postMessage({ id, w: canvas.width, h: canvas.height, buf: img.data.buffer, style, label, amount }, [img.data.buffer]); }
+      catch (_) { clearTimeout(timer); enh.waiting.delete(id); resolve(false); }
+    });
+  }
+
+  async function decodeToCanvas(file, maxDim) {
+    let src = null, w = 0, h = 0, close = null;
+    try {
+      src = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      w = src.width; h = src.height; close = () => { if (src.close) src.close(); };
+    } catch (_) {
+      src = await new Promise((res, rej) => {
+        const u = URL.createObjectURL(file); const im = new Image();
+        im.onload = () => { URL.revokeObjectURL(u); res(im); };
+        im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not decode image')); };
+        im.src = u;
+      });
+      w = src.naturalWidth; h = src.naturalHeight;
+    }
+    if (w > maxDim || h > maxDim) { const r = Math.min(maxDim / w, maxDim / h); w = Math.round(w * r); h = Math.round(h * r); }
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(src, 0, 0, w, h);
+    if (close) close();
+    return c;
+  }
+
+  async function processPhoto(file, macro, label, keepOriginal) {
+    const maxDim = macro ? (CFG.maxMacroDimension || 2400) : (CFG.maxPhotoDimension || 1200);
+    const q = macro ? (CFG.macroQuality || 0.9) : (CFG.photoQuality || 0.82);
+    const c = await decodeToCanvas(file, maxDim);
+    const original = keepOriginal ? c.toDataURL('image/jpeg', q) : '';
+    const ok = await enhanceCanvas(c, label);
+    return { dataUrl: c.toDataURL('image/jpeg', q), original: ok ? original : '', enhanced: ok };
+  }
+
+  async function filesToPhotos(files, label, eventId = '', opts = {}) {
     const out = [];
     const macro = label === MACRO_LABEL;
+    const doEnh = enh.on && opts.enhance !== false;
     for (const f of files) {
       try {
-        const dataUrl = await resizeImage(f, macro);
-        out.push({ id: uuid(), label, dataUrl, eventId, macro, takenAt: todayISO() });
+        const ph = { id: uuid(), label, dataUrl: '', eventId, macro, takenAt: todayISO() };
+        if (doEnh) {
+          const r = await processPhoto(f, macro, label, opts.keepOriginal);
+          ph.dataUrl = r.dataUrl;
+          if (r.original) enhOriginals.set(ph, { orig: r.original, enh: r.dataUrl });
+        } else {
+          ph.dataUrl = await resizeImage(f, macro);
+        }
+        ph.thumb = await makeThumb(ph.dataUrl);
+        out.push(ph);
       } catch (err) {
         showNotice(`Could not process image ${f.name || 'from camera'}: ${err.message}`);
       }
@@ -1295,6 +1457,10 @@
     cam.torch = false;
     $('cameraTitle').textContent = title;
     $('camThumbs').innerHTML = '';
+    cam.photos = [];
+    $('camHint').textContent = '';
+    syncCamOpts();
+    startMotion();
     $('cameraStatus').textContent = 'Starting camera…';
     $('camShutter').disabled = false;
     ['zoomWrap', 'focusWrap', 'camTorch'].forEach((id) => $(id).classList.add('hidden'));
@@ -1325,6 +1491,10 @@
   }
 
   function stopCamera() {
+    stopMotion();
+    if (cancelWait) cancelWait();
+    hideRing();
+    enhOriginals.clear();
     if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
     cam.stream = null;
     cam.track = null;
@@ -1379,6 +1549,15 @@
       if (c.zoom) adv.zoom = Math.max(c.zoom.min, 1);
     }
     await applyCamConstraint(adv);
+    // v1.6.8: a little darker than the phone's own guess, so white and yellow flowers keep their detail
+    cam.darker = false;
+    const ec = c.exposureCompensation;
+    if (ec && typeof ec.min === 'number' && typeof ec.max === 'number' && ec.max > ec.min) {
+      const want = cam.label === 'Stem / habit' ? (CFG.stemExposureComp ?? -0.3) : (CFG.cameraExposureComp ?? -0.7);
+      const st = ec.step || 0.1;
+      const val = Math.max(ec.min, Math.min(ec.max, Math.round(want / st) * st));
+      cam.darker = await applyCamConstraint({ exposureCompensation: val }) && val < 0;
+    }
     if (adv.zoom) $('camZoom').value = adv.zoom;
     if (adv.focusDistance !== undefined) $('camFocus').value = adv.focusDistance;
     $('focusWrap').classList.toggle('hidden', !(macro && canManualFocus));
@@ -1388,6 +1567,156 @@
         ? `<strong>Macro mode:</strong> ${notes.join(' + ')}. Hold the phone about 10 cm from the corona, slide <em>Focus</em> until the hairs and papillae are sharp, then hold still and tap ● Take photo. Saved at high resolution.`
         : '<strong>Macro mode:</strong> this browser can\'t control focus or zoom. Move back until the corona is sharp — the photo is saved at high resolution so you can zoom in later. For the sharpest close-up, tap <strong>Phone camera app</strong> and use its own macro mode.')
       : 'Tap ● Take photo. Choose <strong>🔬 Macro</strong> for close-ups of the corona.';
+    $('camExpNote').classList.toggle('hidden', !cam.darker);
+  }
+
+  // ---------- v1.6.8 steady shot, timer, best-of-burst ----------
+  const CAMOPT_KEY = 'stapeliad-cam-opts';
+  const camOpts = { steady: true, timer: false };
+  try {
+    const s = JSON.parse(localStorage.getItem(CAMOPT_KEY) || 'null');
+    if (s && typeof s === 'object') { if (typeof s.steady === 'boolean') camOpts.steady = s.steady; if (typeof s.timer === 'boolean') camOpts.timer = s.timer; }
+  } catch (_) { /* ignore */ }
+  function saveCamOpts() { try { localStorage.setItem(CAMOPT_KEY, JSON.stringify(camOpts)); } catch (_) { /* ignore */ } }
+
+  function syncCamOpts() {
+    const set = (id, on, label) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('active', on); b.textContent = `${label}: ${on ? 'On' : 'Off'}`; };
+    set('camEnhance', enh.on, '✨ Enhance');
+    set('camSteady', camOpts.steady, '✋ Steady shot');
+    set('camTimer', camOpts.timer, '⏱ 2 s timer');
+    $('camStyle').value = enh.style;
+    $('camAmount').value = enh.amount;
+    $('camStyleWrap').classList.toggle('dim', !enh.on);
+  }
+
+  const motion = { seen: false, rate: 0, handler: null, asked: false };
+  function startMotion() {
+    if (motion.handler || typeof window.DeviceMotionEvent === 'undefined') return;
+    motion.handler = (e) => {
+      const r = e.rotationRate;
+      if (!r || (r.alpha == null && r.beta == null && r.gamma == null)) return;
+      const v = Math.sqrt((r.alpha || 0) ** 2 + (r.beta || 0) ** 2 + (r.gamma || 0) ** 2);
+      motion.rate = motion.seen ? motion.rate * 0.6 + v * 0.4 : v;
+      motion.seen = true;
+    };
+    window.addEventListener('devicemotion', motion.handler);
+  }
+  function stopMotion() {
+    if (motion.handler) window.removeEventListener('devicemotion', motion.handler);
+    motion.handler = null; motion.seen = false; motion.rate = 0;
+  }
+
+  let cancelWait = null, shutterBusy = false;
+  const RING_LEN = 276.46;
+  function showRing(fill, text) {
+    $('steadyRing').classList.remove('hidden');
+    $('steadyFill').style.strokeDashoffset = String(RING_LEN * (1 - Math.max(0, Math.min(1, fill))));
+    if (text != null && $('steadyTxt').textContent !== text) $('steadyTxt').textContent = text;
+  }
+  function hideRing() { $('steadyRing').classList.add('hidden'); }
+
+  function countdown(sec) {
+    return new Promise((resolve) => {
+      const t0 = performance.now(); let raf = 0;
+      const done = () => { cancelAnimationFrame(raf); cancelWait = null; resolve(); };
+      cancelWait = done;
+      const tick = () => {
+        const left = sec - (performance.now() - t0) / 1000;
+        if (left <= 0) { done(); return; }
+        showRing(1 - left / sec, String(Math.ceil(left)));
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  function waitSteady() {
+    const TH = CFG.steadyThreshold || 4, HOLD = 300, MAX = 3500;
+    return new Promise((resolve) => {
+      const t0 = performance.now(); let still = 0, last = t0, raf = 0;
+      const done = () => { cancelAnimationFrame(raf); cancelWait = null; resolve(); };
+      cancelWait = done;
+      const tick = () => {
+        const now = performance.now(), dt = now - last; last = now;
+        still = motion.rate < TH ? still + dt : 0;
+        if (still >= HOLD || now - t0 >= MAX) { done(); return; }
+        showRing(Math.max(still / HOLD, 1 - Math.min(1, motion.rate / (TH * 4))), 'Hold still…');
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function onShutter() {
+    if (cancelWait) { cancelWait(); return; }          // second tap: take it now
+    if (!cam.track || cam.busy || shutterBusy) return;
+    shutterBusy = true;
+    try {
+      if (camOpts.steady && !motion.asked && typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission === 'function') {
+        motion.asked = true;
+        try { if (await window.DeviceMotionEvent.requestPermission() === 'granted') { stopMotion(); startMotion(); } } catch (_) { /* ignore */ }
+      }
+      if (camOpts.timer) await countdown(2);
+      if (camOpts.steady && motion.seen) await waitSteady();
+      hideRing();
+      await takeCamPhoto();
+    } finally { shutterBusy = false; cancelWait = null; hideRing(); }
+  }
+
+  // Sharpness of the middle of a frame (where the macro circle is): higher = sharper.
+  function sharpness(src) {
+    const S = 320, c = document.createElement('canvas'); c.width = S; c.height = S;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height, side = Math.min(sw, sh) * 0.5;
+    x.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, S, S);
+    const d = x.getImageData(0, 0, S, S).data, g = new Float32Array(S * S);
+    for (let i = 0; i < S * S; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    let sum = 0, sq = 0, n = 0;
+    for (let y = 1; y < S - 1; y++) for (let xx = 1; xx < S - 1; xx++) {
+      const i = y * S + xx, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - S] - g[i + S];
+      sum += l; sq += l * l; n++;
+    }
+    const m = sum / n; return sq / n - m * m;
+  }
+
+  async function grabBurst(n) {
+    const v = $('cameraVideo'), frames = [];
+    try {
+      for (let i = 0; i < n; i++) {
+        const bmp = await createImageBitmap(v);
+        frames.push({ bmp, score: sharpness(bmp), rate: motion.seen ? motion.rate : 0 });
+        if (i < n - 1) await new Promise((r) => setTimeout(r, 90));
+      }
+      frames.sort((a, b) => b.score - a.score);
+      const best = frames[0];
+      const c = document.createElement('canvas'); c.width = best.bmp.width; c.height = best.bmp.height;
+      c.getContext('2d').drawImage(best.bmp, 0, 0);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95));
+      return blob ? { blob, rate: best.rate, n } : null;
+    } finally { frames.forEach((f) => { if (f.bmp.close) f.bmp.close(); }); }
+  }
+
+  function camThumbHtml(ph) {
+    return `<button type="button" class="cam-thumb" data-cam-ph="${esc(ph.id)}" title="${esc(ph.label)}">
+      <img src="${safeImageUrl(ph.dataUrl)}" alt="${esc(ph.label)}">${enhOriginals.has(ph) ? '<span class="cam-badge">✨</span>' : ''}</button>`;
+  }
+
+  function toggleCamPhoto(id) {
+    const ph = (cam.photos || []).find((p) => p.id === id);
+    const pair = ph && enhOriginals.get(ph);
+    if (!pair) return;
+    const showingOrig = ph.dataUrl === pair.orig;
+    ph.dataUrl = showingOrig ? pair.enh : pair.orig;
+    makeThumb(ph.dataUrl).then((th) => { if (th) ph.thumb = th; });
+    const btn = $('camThumbs').querySelector(`[data-cam-ph="${CSS.escape(id)}"]`);
+    if (btn) {
+      btn.querySelector('img').src = safeImageUrl(ph.dataUrl);
+      const b = btn.querySelector('.cam-badge'); if (b) b.textContent = showingOrig ? '✨' : 'Original';
+      btn.classList.toggle('orig', !showingOrig);
+    }
+    $('camHint').textContent = showingOrig ? 'Showing the enhanced photo.' : 'Showing the original. Tap again for the enhanced photo.';
+    try { renderPhotoGallery(); } catch (_) { /* form not open */ }
+    try { renderFlowerShots(); } catch (_) { /* flowering dialog not open */ }
   }
 
   async function takeCamPhoto() {
@@ -1395,8 +1724,15 @@
     cam.busy = true;
     $('camShutter').disabled = true;
     try {
-      let blob = null;
-      if ('ImageCapture' in window) {
+      let blob = null, burst = null;
+      let rateAtShot = motion.seen ? motion.rate : 0;
+      const v0 = $('cameraVideo');
+      const nBurst = CFG.burstFrames || 4;
+      if (cam.label === MACRO_LABEL && nBurst > 1 && v0.videoWidth >= 1600) {
+        try { burst = await grabBurst(nBurst); } catch (_) { burst = null; }
+        if (burst) { blob = burst.blob; rateAtShot = burst.rate; }
+      }
+      if (!blob && 'ImageCapture' in window) {
         try { blob = await new window.ImageCapture(cam.track).takePhoto(); } catch (_) { blob = null; }
       }
       if (!blob) {
@@ -1409,11 +1745,20 @@
       }
       const flash = $('cameraFlash');
       flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
-      const photos = await filesToPhotos([blob], cam.label);
+      if (enh.on) $('camHint').textContent = '✨ Enhancing…';
+      const photos = await filesToPhotos([blob], cam.label, '', { keepOriginal: true });
       if (photos.length) {
         if (typeof cam.onPhotos === 'function') cam.onPhotos(photos);
         cam.count += photos.length;
-        $('camThumbs').insertAdjacentHTML('beforeend', photos.map((ph) => `<img src="${safeImageUrl(ph.dataUrl)}" alt="${esc(ph.label)}" title="${esc(ph.label)}">`).join(''));
+        cam.photos = (cam.photos || []).concat(photos);
+        $('camThumbs').insertAdjacentHTML('beforeend', photos.map(camThumbHtml).join(''));
+        const shaky = rateAtShot > (CFG.shakeWarn || 12);
+        const notes = [];
+        if (shaky) notes.push('⚠ The phone moved while taking this one, so it may be blurry. Take another?');
+        else if (burst) notes.push(`Sharpest of ${burst.n} quick shots kept.`);
+        if (photos.some((p) => enhOriginals.has(p))) notes.push('Enhanced. Tap a photo below to compare with the original.');
+        $('camHint').textContent = notes.join(' ');
+        $('camHint').classList.toggle('warn', shaky);
         $('cameraStatus').innerHTML = `${cam.count} photo${cam.count === 1 ? '' : 's'} added (${esc(cam.label)}). Take another, switch type, or tap <strong>Done</strong>.`;
       }
     } catch (err) {
@@ -1844,7 +2189,7 @@
       ownerName: state.ownerName || '',
       exportedAt: new Date().toISOString(),
       codeSeq: state.codeSeq,
-      plants: state.plants,
+      plants: state.plants.map((p) => ({ ...p, photo: '', photos: p.photos.map(({ thumb, ...ph }) => ph) })),
       treatments: state.treatments,
       products: state.products,
       licence: state.license ? { code: state.license.code } : null
@@ -2262,6 +2607,7 @@
 
     $('expandAll').addEventListener('click', () => {
       document.querySelectorAll('.genus-group').forEach((d) => {
+        fillGroup(d);
         d.open = true;
         state.expandedGenera.add(d.dataset.genus);
       });
@@ -2275,6 +2621,7 @@
     $('plantGrid').addEventListener('toggle', (e) => {
       if (e.target.matches('.genus-group')) {
         const g = e.target.dataset.genus;
+        if (e.target.open) fillGroup(e.target);
         if (e.target.open) state.expandedGenera.add(g);
         else state.expandedGenera.delete(g);
       }
@@ -2627,7 +2974,13 @@
     });
     $('takeMacroBtn').addEventListener('click', () => openCamera({ label: MACRO_LABEL, title: camTitle(), onPhotos: addWorkingPhotos }));
     document.querySelectorAll('[data-cam-label]').forEach((b) => b.addEventListener('click', () => setCamLabel(b.dataset.camLabel)));
-    $('camShutter').addEventListener('click', takeCamPhoto);
+    $('camShutter').addEventListener('click', onShutter);
+    $('camThumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-cam-ph]'); if (b) toggleCamPhoto(b.dataset.camPh); });
+    $('camEnhance').addEventListener('click', () => { enh.on = !enh.on; saveEnh(); syncCamOpts(); });
+    $('camSteady').addEventListener('click', () => { camOpts.steady = !camOpts.steady; saveCamOpts(); syncCamOpts(); });
+    $('camTimer').addEventListener('click', () => { camOpts.timer = !camOpts.timer; saveCamOpts(); syncCamOpts(); });
+    $('camStyle').addEventListener('change', () => { enh.style = $('camStyle').value; saveEnh(); });
+    $('camAmount').addEventListener('change', () => { enh.amount = Number($('camAmount').value); saveEnh(); });
     $('camDone').addEventListener('click', () => $('cameraDialog').close());
     $('closeCamera').addEventListener('click', () => $('cameraDialog').close());
     $('cameraDialog').addEventListener('close', stopCamera);
@@ -3363,7 +3716,7 @@
       try {
         const blob = await zipBlob(listState.zip, path, mimeOf(path));
         const dataUrl = await resizeImage(blob, false, CFG.importPhotoDimension || 900);
-        out.push({ id: uuid(), label: '', dataUrl, eventId: '', macro: false, takenAt: todayISO() });
+        out.push({ id: uuid(), label: '', dataUrl, thumb: await makeThumb(dataUrl), eventId: '', macro: false, takenAt: todayISO() });
       } catch (_) { failed++; }
     }
     return { photos: out, failed };
@@ -4030,7 +4383,7 @@
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.7';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.9';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();

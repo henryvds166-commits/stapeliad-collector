@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stapeliad-collector-v1.6.7-r3';
+const CACHE_NAME = 'stapeliad-collector-v1.6.9-r1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const APP_SHELL = [
   './i18n.js',
   './licence.js',
   './app.js',
+  './enhance-engine.js',
+  './enhance-worker.js',
   './qr.js',
   './checklist.js',
   './manifest.webmanifest',

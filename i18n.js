@@ -890,6 +890,38 @@
       <p>Hierdie bepalings word deur die wette van die Republiek van Suid-Afrika beheer.</p>
 `
   });
+  // ---- v1.6.8: photo enhancement, steady shot, timer ----
+  Object.assign(AF, {
+    'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
+    'Stapeliad Collector v1.6.9': 'Stapeliad-versamelaar v1.6.9',
+    '✨ Enhance: On': '✨ Verbeter: Aan',
+    '✨ Enhance: Off': '✨ Verbeter: Af',
+    '✋ Steady shot: On': '✋ Stil skoot: Aan',
+    '✋ Steady shot: Off': '✋ Stil skoot: Af',
+    '⏱ 2 s timer: On': '⏱ 2 s-tydhouer: Aan',
+    '⏱ 2 s timer: Off': '⏱ 2 s-tydhouer: Af',
+    'Look': 'Voorkoms',
+    'Strength': 'Sterkte',
+    'Natural (recommended)': 'Natuurlik (aanbeveel)',
+    'Extra crisp detail': 'Ekstra skerp detail',
+    'Rich colour': 'Ryk kleur',
+    'Dark background': 'Donker agtergrond',
+    'Green fix — display only, not for ID': 'Groen regstelling — net vir vertoon, nie vir uitkenning nie',
+    'Hold still…': 'Hou stil…',
+    '✨ Enhancing…': '✨ Verbeter…',
+    'Original': 'Oorspronklik',
+    'Showing the enhanced photo.': 'Wys die verbeterde foto.',
+    'Showing the original. Tap again for the enhanced photo.': 'Wys die oorspronklike. Tik weer vir die verbeterde foto.',
+    'Enhanced. Tap a photo below to compare with the original.': 'Verbeter. Tik op ’n foto hieronder om met die oorspronklike te vergelyk.',
+    'Exposure is set a little darker so white and yellow flowers keep their detail.': 'Die beligting is effens donkerder gestel sodat wit en geel blomme hul detail behou.',
+    '⚠ The phone moved while taking this one, so it may be blurry. Take another?': '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een?'
+  });
+  AF_PAT.unshift(
+    [/^Sharpest of (\d+) quick shots kept\. Enhanced\. Tap a photo below to compare with the original\.$/, 'Skerpste van $1 vinnige skote behou. Verbeter. Tik op ’n foto hieronder om met die oorspronklike te vergelyk.'],
+    [/^Sharpest of (\d+) quick shots kept\.$/, 'Skerpste van $1 vinnige skote behou.'],
+    [/^⚠ The phone moved while taking this one, so it may be blurry\. Take another\? Enhanced\. Tap a photo below to compare with the original\.$/, '⚠ Die foon het beweeg terwyl hierdie een geneem is, so dit kan vaag wees. Neem nog een? Verbeter. Tik op ’n foto hieronder om met die oorspronklike te vergelyk.']
+  );
+
   // ======== end of Stapeliad Collector additions ========
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
