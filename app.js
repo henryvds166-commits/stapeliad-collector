@@ -1455,6 +1455,7 @@
     cam.onPhotos = onPhotos;
     cam.count = 0;
     cam.torch = false;
+    cam.cur = {};
     $('cameraTitle').textContent = title;
     $('camThumbs').innerHTML = '';
     cam.photos = [];
@@ -1528,14 +1529,22 @@
     if (apply) applyCamMode();
   }
 
+  // v1.6.9: each call ADDS to the camera's settings (light, zoom, focus, exposure) instead of replacing them,
+  // so switching the light on no longer cancels macro focus, and the darker exposure no longer switches the light off.
   async function applyCamConstraint(adv) {
     if (!cam.track || !Object.keys(adv).length) return false;
-    try { await cam.track.applyConstraints({ advanced: [adv] }); return true; } catch (_) { return false; }
+    const merged = { ...(cam.cur || {}), ...adv };
+    try { await cam.track.applyConstraints({ advanced: [merged] }); cam.cur = merged; return true; }
+    catch (_) {
+      try { if (cam.cur && Object.keys(cam.cur).length) await cam.track.applyConstraints({ advanced: [cam.cur] }); } catch (_) { /* keep going */ }
+      return false;
+    }
   }
 
   async function applyCamMode() {
     if (!cam.track) return;
     const c = cam.caps;
+    cam.cur = cam.torch ? { torch: true } : {};   // new photo type: fresh focus/zoom/exposure, keep the light as it is
     const macro = cam.label === MACRO_LABEL;
     const canManualFocus = Boolean(c.focusDistance && Array.isArray(c.focusMode) && c.focusMode.includes('manual'));
     const adv = {};

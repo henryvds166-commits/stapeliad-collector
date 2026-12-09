@@ -9,6 +9,7 @@ Tested with 250 plants with photos on a mid-range Android phone (simulated speed
 - **No more double copy of the first photo.** Every plant stored its first photo twice (an old v1.1 field). It is now stored once, which makes the app's storage and **new backups smaller** — up to almost half for plants with one photo.
 - **Thumbnails are left out of backups** (they are rebuilt automatically after a restore), so backups don't grow.
 - **First open after updating:** the app quietly makes thumbnails for your existing photos in the background (about a minute for a few hundred photos). You can keep using it meanwhile; the list may pause briefly until it is done. Nothing is deleted or changed in your photos.
+- **Camera light fix (r2):** turning 💡 Light on or off no longer cancels the macro focus and zoom, and changing photo type keeps the light as you set it. (The light button only appears on phones whose browser can control the flash.)
 - Photo sizes are unchanged (1200 px, macros 2400 px): tests showed smaller photos would only save storage, not speed, and they soften the finest corona detail.
 
 ---
