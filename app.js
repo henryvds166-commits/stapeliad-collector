@@ -45,6 +45,7 @@
   };
 
   const state = {
+    showSource: true,
     customNames: [],
     plants: [],
     treatments: [],
@@ -778,7 +779,7 @@
   function renderCard(p) {
     const img = thumbSrc(p.photos[0]);
     const dueCount = treatmentsForPlant(p).filter(isTreatmentDue).length;
-    const metaParts = [p.locality && !p.sensitiveLocality ? (window.t ? window.t(p.locality) : p.locality) : '', p.acquiredFrom].filter(Boolean).map(esc).join(' · ');
+    const metaParts = [p.locality && !p.sensitiveLocality ? (window.t ? window.t(p.locality) : p.locality) : '', state.showSource ? p.acquiredFrom : ''].filter(Boolean).map(esc).join(' · ');
 
     return `
       <article class="plant-card">
@@ -3184,6 +3185,11 @@
       renderDuePanel();
     });
 
+    $('showSource').addEventListener('change', async () => {
+      state.showSource = $('showSource').checked;
+      await saveMeta('showSource', state.showSource);
+      renderCollection();
+    });
     $('viewCards').addEventListener('click', async () => {
       state.view = 'cards';
       $('viewCards').classList.add('active');
@@ -5073,7 +5079,7 @@
       state.memoryOnly = true;
     }
 
-    const [plants, treatments, savedView, heroCollapsed, guideOpen, products, codeSeq, migrateDismissed, ownerName, advanced, welcomeDone, customNames] = await Promise.all([
+    const [plants, treatments, savedView, heroCollapsed, guideOpen, products, codeSeq, migrateDismissed, ownerName, advanced, welcomeDone, customNames, showSource] = await Promise.all([
       dbGetAll('plants'),
       dbGetAll('treatments'),
       loadMeta('view', 'cards'),
@@ -5085,9 +5091,12 @@
       loadMeta('ownerName', ''),
       loadMeta('advanced', false),
       loadMeta('welcomeDone', false),
-      loadMeta('customNames', [])
+      loadMeta('customNames', []),
+      loadMeta('showSource', true)
     ]);
     state.customNames = normalizeCustomNames(customNames);
+    state.showSource = showSource !== false;
+    $('showSource').checked = state.showSource;
 
     state.plants = plants.map(normalizePlant);
     state.treatments = treatments.map(normalizeTreatment);

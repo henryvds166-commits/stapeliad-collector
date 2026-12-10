@@ -1,4 +1,11 @@
-# Stapeliad Collector — Version 1.7.3
+# Stapeliad Collector — Version 1.7.4
+
+## What's new in v1.7.4
+- **Show where I got each plant** — a tick box on the main screen, under *My plants*. Untick it to hide where you got each plant (nursery, friend, plant fair …) from the plant cards; tick it to show it again. The information stays saved with each plant and shows when you tap **Edit**. The app remembers your choice on each phone or PC.
+
+---
+
+# Version 1.7.3 notes
 
 ## What's new in v1.7.3
 - **Add a new name** now has three choices: **A species** (not in the built-in list), **A new species found in the wild** (🆕) and **A hybrid** (✚, a cross made by a grower). The separate "natural hybrid" choice is removed, because natural hybrids are already recorded under the original genus and species list. Plants saved as a natural hybrid in v1.7.2 keep their name and tag.

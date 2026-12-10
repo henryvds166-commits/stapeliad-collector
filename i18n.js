@@ -893,7 +893,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.3': 'Stapeliad-versamelaar v1.7.3',
+    'Stapeliad Collector v1.7.4': 'Stapeliad-versamelaar v1.7.4',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1068,6 +1068,7 @@
   });
 
 
+  Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het' });
   // ======== v1.7.2: new species and natural hybrids ========
   Object.assign(AF, {
     'Add a new name': 'Voeg ’n nuwe naam by',
