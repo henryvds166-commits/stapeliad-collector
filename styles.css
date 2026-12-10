@@ -885,3 +885,13 @@ button.fa-btn:hover,button.fa-btn:focus-visible{border-color:var(--green);backgr
 .source-toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);cursor:pointer;min-height:40px}
 .source-toggle input{width:20px;height:20px;accent-color:var(--green)}
 .welcome-again{text-align:center;margin:6px 0 14px}
+button,.btn,a.btn{touch-action:manipulation}
+.cover-toggle{min-height:40px;min-width:96px}
+
+/* v1.7.5 save a plant with only a photo */
+.unnamed-box{display:flex;flex-direction:column;gap:.45rem;padding:.8rem .9rem;border:2px dashed #c9a227;border-radius:12px;background:#fff8e1;color:#4a3b00}
+.unnamed-box .btn-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.unnamed-count{font-weight:700;color:#1f6b2e}
+.needs-name-tag{background:#fff1c2;color:#7a5a00;border:1px solid #e2c25a}
+.genus-group.unnamed-group>summary{background:#fff8e1}
+.addname-btn{background:#c9a227!important;color:#fff!important;border-color:#c9a227!important;font-weight:700}

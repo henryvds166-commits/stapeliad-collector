@@ -296,6 +296,7 @@
     'Lost (the plant died)': 'Verloor (die plant het doodgegaan)',
     'CHOOSE YOUR PLANT FROM THE LIST': 'KIES JOU PLANT UIT DIE LYS',
     'Genus *': 'Genus *',
+    'Plant name': 'Plantnaam',
     'Type the genus': 'Tik die genus',
     'Species *': 'Spesie *',
     '— choose genus —': '— kies genus —',
@@ -893,7 +894,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.4': 'Stapeliad-versamelaar v1.7.4',
+    'Stapeliad Collector v1.7.5': 'Stapeliad-versamelaar v1.7.5',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1068,6 +1069,11 @@
   });
 
 
+  Object.assign(AF, {
+    '🤔 Don’t know the name yet?': '🤔 Ken jy nog nie die naam nie?',
+    'Just add a photo and save. The plant goes under “Not yet named”, and you can add the genus and species later.': 'Voeg net ’n foto by en stoor. Die plant gaan onder “Nog nie benoem nie”, en jy kan die genus en spesie later byvoeg.',
+    '📷 Take photo': '📷 Neem foto', '🖼 From gallery': '🖼 Uit galery'
+  });
   Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het', '👋 Show the Welcome steps again': '👋 Wys weer die Welkom-stappe' });
   // ======== v1.7.2: new species and natural hybrids ========
   Object.assign(AF, {

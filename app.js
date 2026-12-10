@@ -125,6 +125,16 @@
 
   const isPot = (p) => POT_STATUSES.includes(p.status);
 
+  // v1.7.5: a plant can be saved with only a photo and named later
+  const UNNAMED_GENUS = 'Not yet named';
+  const showName = (p) => (p && p.unnamed ? L(p.scientificName, p.scientificName.replace(/^Unnamed plant/, 'Onbenoemde plant')) : (p ? p.scientificName : ''));
+  const showGenus = (g) => (g === UNNAMED_GENUS ? L('❓ Not yet named', '❓ Nog nie benoem nie') : g);
+  function nextUnnamedName() {
+    let n = 0;
+    state.plants.forEach((p) => { const m = /^Unnamed plant (\d+)$/.exec(p.scientificName || ''); if (m) n = Math.max(n, +m[1]); });
+    return `Unnamed plant ${n + 1}`;
+  }
+
   // ---------- fuzzy text matching ----------
   function normText(s) {
     return String(s ?? '')
@@ -216,6 +226,8 @@
     p.parentage = str(p.parentage);
     p.taxonType = ['new-species', 'natural-hybrid', 'garden-hybrid'].includes(p.taxonType) ? p.taxonType : (p.hybrid ? 'garden-hybrid' : '');
     p.forSaleQty = Math.min(999, Math.max(1, parseInt(p.forSaleQty, 10) || 1));
+    p.unnamed = parseBool(p.unnamed);
+    if (p.unnamed) { p.genus = UNNAMED_GENUS; if (!p.scientificName) p.scientificName = 'Unnamed plant'; p.hybrid = false; p.taxonType = ''; }
 
     if (Array.isArray(p.photos)) {
       p.photos = p.photos
@@ -582,7 +594,7 @@
   function renderStats() {
     const inColl = state.plants.filter(isPot).reduce((sum, p) => sum + (p.quantity || 1), 0);
     const refs = state.plants.filter((p) => p.status === 'reference').length;
-    const genera = new Set(state.plants.filter((p) => p.status !== 'reference').map((p) => p.genus).filter(Boolean)).size;
+    const genera = new Set(state.plants.filter((p) => p.status !== 'reference' && !p.unnamed).map((p) => p.genus).filter(Boolean)).size;
     const due = state.treatments.filter(isTreatmentDue).length;
     const yr = String(new Date().getFullYear());
     const flowered = state.plants.filter((p) => p.floweringLog.some((ev) => ev.date.startsWith(yr))).length;
@@ -785,18 +797,19 @@
       <article class="plant-card">
         <div class="plant-image">
           ${img
-            ? `<img src="${img}" alt="${esc(p.scientificName)}" data-zoom-plant="${esc(p.id)}" loading="lazy" decoding="async">`
+            ? `<img src="${img}" alt="${esc(showName(p))}" data-zoom-plant="${esc(p.id)}" loading="lazy" decoding="async">`
             : `<img class="ph-placeholder" src="brand-icon.jpg" alt="" aria-hidden="true">`}
           ${p.photos.length > 1 ? `<span class="photo-count-badge">${p.photos.length} photos</span>` : ''}
         </div>
         <div class="plant-body">
-          <h3>${esc(p.scientificName)}</h3>
+          <h3>${esc(showName(p))}</h3>
+          ${p.unnamed ? `<div class="tags"><span class="si-tag needs-name-tag">${esc(L('Needs a name', 'Het ’n naam nodig'))}</span></div>` : ''}
           ${p.acceptedName ? `<div class="plant-syn">→ ${esc(p.acceptedName)}</div>` : ''}
           <div class="tags">${cardTags(p, dueCount)}</div>
           ${metaParts ? `<div class="plant-meta">${metaParts}</div>` : ''}
           ${p.notes ? `<p class="plant-note">${esc(p.notes)}</p>` : ''}
           <div class="card-actions">
-            <button type="button" class="smallbtn" data-edit="${esc(p.id)}">Edit</button>
+            ${p.unnamed ? `<button type="button" class="smallbtn addname-btn" data-edit="${esc(p.id)}">✏️ ${esc(L('Add the name', 'Voeg die naam by'))}</button>` : `<button type="button" class="smallbtn" data-edit="${esc(p.id)}">Edit</button>`}
             ${isPot(p) ? `<button type="button" class="smallbtn flowerbtn" data-flower="${esc(p.id)}">🌸 Flowering today</button>` : ''}
             ${p.status === 'reference' ? `<button type="button" class="smallbtn" data-add-bench="${esc(p.id)}">＋ To collection</button>` : ''}
             ${isPot(p) ? `<button type="button" class="smallbtn salebtn${p.forSale ? ' on' : ''}" data-sale="${esc(p.id)}">🛒 ${p.forSale ? esc(saleLabel(p)) : esc(L('For sale?', 'Te koop?'))}</button>` : ''}
@@ -811,7 +824,8 @@
     return `
       <div class="plant-row">
         <div class="row-main">
-          <strong>${esc(p.scientificName)}</strong>
+          <strong>${esc(showName(p))}</strong>
+          ${p.unnamed ? `<span class="si-tag needs-name-tag">${esc(L('Needs a name', 'Het ’n naam nodig'))}</span>` : ''}
           ${cardTags(p, dueCount)}
           ${p.photos.length ? `<span class="si-tag">📷 ${p.photos.length}</span>` : ''}
           ${p.acceptedName ? `<span class="plant-meta">→ ${esc(p.acceptedName)}</span>` : ''}
@@ -853,7 +867,7 @@
       byGenus.get(g).push(p);
     });
 
-    const sortedGenera = [...byGenus.keys()].sort((a, b) => a.localeCompare(b));
+    const sortedGenera = [...byGenus.keys()].sort((a, b) => (b === UNNAMED_GENUS) - (a === UNNAMED_GENUS) || a.localeCompare(b));
     const autoOpen = sortedGenera.length <= 3 || list.length <= 24 || Boolean($('search').value.trim()) || state.floweredThisYearOnly;
 
     state.groupItems = byGenus;
@@ -861,11 +875,11 @@
       const items = byGenus.get(g);
       const isOpen = autoOpen || state.expandedGenera.has(g);
       // v1.6.9: closed groups are filled in when opened, so a big collection opens quickly
-      const body = isOpen ? groupBody(items) : '<div class="group-lazy"></div>';
+      const body = isOpen || g === UNNAMED_GENUS ? groupBody(items) : '<div class="group-lazy"></div>';
       return `
-        <details class="genus-group" data-genus="${esc(g)}" ${isOpen ? 'open' : ''}>
+        <details class="genus-group${g === UNNAMED_GENUS ? ' unnamed-group' : ''}" data-genus="${esc(g)}" ${isOpen || g === UNNAMED_GENUS ? 'open' : ''}>
           <summary class="genus-title">
-            <span>${esc(g)}</span>
+            <span>${esc(showGenus(g))}</span>
             <span class="fam-count">${items.length} ${items.length === 1 ? 'record' : 'records'}</span>
           </summary>
           ${body}
@@ -925,6 +939,7 @@
   }
 
   function renderPhotoGallery() {
+    setTimeout(() => updateUnnamedBox(), 0);
     const gal = $('photoGallery');
     if (!workingPhotos.length) {
       gal.innerHTML = '<div class="empty small">No photos attached yet. Add a flower face, corona macro or stem photo above.</div>';
@@ -1256,11 +1271,12 @@
   function openPlantDialog(plant = null, cloneFrom = null) {
     const src = plant || cloneFrom;
     const isEdit = Boolean(plant);
-    $('dialogTitle').textContent = isEdit ? `Edit: ${plant.scientificName}` : cloneFrom ? `Another pot of ${cloneFrom.scientificName}` : 'Add a plant';
+    $('dialogTitle').textContent = isEdit ? (plant.unnamed ? L('Add the name for this plant', 'Voeg die naam vir hierdie plant by') : `Edit: ${plant.scientificName}`) : cloneFrom ? `Another pot of ${showName(cloneFrom)}` : 'Add a plant';
+    dialogUnnamed = isEdit && plant.unnamed ? plant.scientificName : '';
     $('recordId').value = isEdit ? plant.id : '';
     $('status').value = src ? (cloneFrom ? 'collection' : src.status) : 'collection';
-    $('scientificName').value = src?.scientificName || '';
-    $('genus').value = src?.genus || '';
+    $('scientificName').value = src?.unnamed ? '' : (src?.scientificName || '');
+    $('genus').value = src?.unnamed ? '' : (src?.genus || '');
     $('family').value = src?.family || 'Apocynaceae';
     $('acceptedName').value = src?.acceptedName || '';
     $('propagationType').value = cloneFrom ? 'cutting' : (src?.propagationType || '');
@@ -1300,6 +1316,7 @@
     $('fNote').value = '';
     renderPhotoGallery();
     renderFlowerLog();
+    updateUnnamedBox(isEdit, cloneFrom);
 
     $('deleteRecord').classList.toggle('hidden', !isEdit);
     $('cloneRecord').classList.toggle('hidden', !isEdit);
@@ -1314,6 +1331,26 @@
     updateCodeBox();
     switchDialogTab('details');
     $('recordDialog').showModal();
+  }
+
+  let dialogUnnamed = '';
+  let unnamedBoxMode = 'off';
+  function updateUnnamedBox(isEdit, cloneFrom) {
+    if (isEdit !== undefined) unnamedBoxMode = dialogUnnamed ? 'edit' : (!isEdit && !cloneFrom ? 'new' : 'off');
+    const box = $('unnamedBox');
+    if (!box) return;
+    box.classList.toggle('hidden', unnamedBoxMode === 'off');
+    if (unnamedBoxMode === 'off') return;
+    const editing = unnamedBoxMode === 'edit';
+    $('unnamedTitle').textContent = editing ? L('🌱 This plant has no name yet', '🌱 Hierdie plant het nog nie ’n naam nie') : L('🤔 Don’t know the name yet?', '🤔 Ken jy nog nie die naam nie?');
+    $('unnamedText').textContent = editing
+      ? L('Choose the genus and species below when you know them, then tap Save. Not sure yet? Just tap Save and it stays under “Not yet named”.', 'Kies die genus en spesie hieronder wanneer jy dit weet, en tik dan Stoor. Nog nie seker nie? Tik net Stoor en dit bly onder “Nog nie benoem nie”.')
+      : L('Just add a photo and save. The plant goes under “Not yet named”, and you can add the genus and species later.', 'Voeg net ’n foto by en stoor. Die plant gaan onder “Nog nie benoem nie”, en jy kan die genus en spesie later byvoeg.');
+    $('unnamedCam').classList.toggle('hidden', editing);
+    $('unnamedGallery').classList.toggle('hidden', editing);
+    const n = workingPhotos.length;
+    $('unnamedCount').classList.toggle('hidden', editing || !n);
+    $('unnamedCount').textContent = n === 1 ? L('✅ 1 photo added. You can tap Save now.', '✅ 1 foto bygevoeg. Jy kan nou Stoor tik.') : L(`✅ ${n} photos added. You can tap Save now.`, `✅ ${n} foto’s bygevoeg. Jy kan nou Stoor tik.`);
   }
 
   // ---------- photos ----------
@@ -3085,7 +3122,12 @@
     window.addEventListener('online', updateConnectionStatus);
     window.addEventListener('offline', updateConnectionStatus);
 
-    $('toggleHero').addEventListener('click', async () => {
+    let heroTapAt = 0;
+    $('toggleHero').addEventListener('click', async (e) => {
+      // A quick double tap (common on some Samsung phones and for new users) used to hide and show the cover again at once.
+      const now = Date.now();
+      if (now - heroTapAt < 700) { e.preventDefault(); return; }
+      heroTapAt = now;
       const hero = $('heroCover');
       const collapsed = hero.classList.toggle('collapsed');
       $('toggleHero').textContent = collapsed ? 'Show cover' : 'Hide cover';
@@ -3690,13 +3732,32 @@
       if (e.target === $('photoLightbox')) $('photoLightbox').close();
     });
 
+    // v1.7.5 quick photo buttons for a plant without a name
+    $('unnamedCam').addEventListener('click', () => { switchDialogTab('photos'); $('photoLabel').value = 'General'; $('takePhotoBtn').click(); });
+    $('unnamedGallery').addEventListener('click', () => { switchDialogTab('photos'); $('photoLabel').value = 'General'; $('photo').click(); });
+
+    // a "choose a name" warning must never block a later save
+    $('saveRecordBtn').addEventListener('click', () => $('scientificName').setCustomValidity(''), true);
+
     // Save record
     $('recordForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = $('recordId').value;
       const existing = id ? state.plants.find((p) => p.id === id) : null;
-      const sci = $('scientificName').value.trim();
-      if (!sci) return;
+      let sci = $('scientificName').value.trim();
+      let unnamed = false;
+      if (!sci) {
+        if (dialogUnnamed) { sci = dialogUnnamed; unnamed = true; }
+        else if (workingPhotos.length) { sci = nextUnnamedName(); unnamed = true; }
+        else {
+          switchDialogTab('details');
+          const f = $('scientificName');
+          f.setCustomValidity(L('Choose the plant’s name, or add a photo and save. You can add the name later.', 'Kies die plant se naam, of voeg ’n foto by en stoor. Jy kan die naam later byvoeg.'));
+          f.reportValidity();
+          f.addEventListener('input', () => f.setCustomValidity(''), { once: true });
+          return;
+        }
+      }
       const status = $('status').value;
 
       const updated = normalizePlant({
@@ -3704,7 +3765,8 @@
         id: id || uuid(),
         status,
         scientificName: sci,
-        genus: $('genus').value.trim() || deriveGenus(sci),
+        unnamed,
+        genus: unnamed ? UNNAMED_GENUS : ($('genus').value.trim() || deriveGenus(sci)),
         family: $('family').value.trim() || 'Apocynaceae',
         acceptedName: $('acceptedName').value,
         propagationType: $('propagationType').value,
@@ -3716,7 +3778,7 @@
         gps: $('gps').value,
         quantity: $('quantity').value,
         colourForm: $('colourForm').value,
-        ...hybridInfoFor(sci, existing),
+        ...(unnamed ? { hybrid: false, taxonType: '', parentage: '' } : hybridInfoFor(sci, existing)),
         forSale: $('forSale').checked,
         forSaleQty: $('forSaleQty').value,
         notes: $('notes').value,
@@ -3732,7 +3794,7 @@
         lastFlowered: ''
       });
 
-      if (isPot(updated) && !updated.plantCode) await issueCode(updated);
+      if (isPot(updated) && !updated.plantCode && !updated.unnamed) await issueCode(updated);
 
       await savePlant(updated);
       if ($('statusFilter').value !== 'all' && $('statusFilter').value !== updated.status) {
@@ -3741,7 +3803,9 @@
       state.expandedGenera.add(updated.genus);
       $('recordDialog').close();
       refreshAll();
-      if (!existing) showToast(state.advanced && updated.plantCode ? `Saved ${updated.scientificName} with plant code ${updated.plantCode}.` : `Saved ${updated.scientificName} to your collection.`);
+      if (updated.unnamed && !(existing && existing.unnamed)) showToast(L('Saved. Find it under “Not yet named” and tap ✏️ Add the name when you know it.', 'Gestoor. Kry dit onder “Nog nie benoem nie” en tik ✏️ Voeg die naam by wanneer jy dit weet.'));
+      else if (existing && existing.unnamed && !updated.unnamed) showToast(L(`Named: ${updated.scientificName}. It has moved to ${updated.genus}.`, `Benoem: ${updated.scientificName}. Dit is nou onder ${updated.genus}.`));
+      else if (!existing) showToast(state.advanced && updated.plantCode ? `Saved ${updated.scientificName} with plant code ${updated.plantCode}.` : `Saved ${updated.scientificName} to your collection.`);
     });
 
     $('deleteRecord').addEventListener('click', async () => {

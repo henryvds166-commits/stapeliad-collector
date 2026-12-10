@@ -1,8 +1,14 @@
-# Stapeliad Collector — Version 1.7.4
+# Stapeliad Collector — Version 1.7.5
+
+## What's new in v1.7.5
+- Add a plant with only a photo. Don't know the genus or species? Take or choose a photo and tap Save. The plant goes under "❓ Not yet named" at the top of your collection.
+- Tap "✏️ Add the name" on the card later to choose the genus and species; the plant then moves to its own genus group with all its photos.
+- Plant codes are only given once the plant has a name.
 
 ## What's new in v1.7.4
 - **Show where I got each plant** — a tick box on the main screen, under *My plants*. Untick it to hide where you got each plant (nursery, friend, plant fair …) from the plant cards; tick it to show it again. The information stays saved with each plant and shows when you tap **Edit**. The app remembers your choice on each phone or PC.
 - **👋 Show the Welcome steps again** — a button at the bottom of the app brings back the Welcome steps (Add your name, Add your first plant, Add the app to your Home Screen) after they were hidden with *Got it, hide this*.
+- **Fix: Hide cover on Samsung and other phones** — a quick double tap on *Hide cover* used to hide and show the cover again straight away, so it looked as if nothing happened. Now one tap or a double tap both hide it.
 
 ---
 

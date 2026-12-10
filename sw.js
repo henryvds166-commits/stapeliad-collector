@@ -1,5 +1,5 @@
 const INBOX = 'stapeliad-collector-inbox'; // a file shared to the app from WhatsApp waits here
-const CACHE_NAME = 'stapeliad-collector-v1.7.4-r2';
+const CACHE_NAME = 'stapeliad-collector-v1.7.5';
 const APP_SHELL = [
   './',
   './index.html',

@@ -445,17 +445,26 @@
             <option value="deceased">Lost (the plant died)</option>
           </select>
         </label>
+        <div class="wide unnamed-box hidden" id="unnamedBox">
+          <strong id="unnamedTitle">🤔 Don’t know the name yet?</strong>
+          <span id="unnamedText">Just add a photo and save. The plant goes under “Not yet named”, and you can add the genus and species later.</span>
+          <div class="btn-row">
+            <button type="button" class="btn secondary" id="unnamedCam">📷 Take photo</button>
+            <button type="button" class="btn secondary" id="unnamedGallery">🖼 From gallery</button>
+          </div>
+          <small id="unnamedCount" class="unnamed-count hidden"></small>
+        </div>
         <div class="wide picker">
           <span class="eyebrow">CHOOSE YOUR PLANT FROM THE LIST</span>
           <div class="subgrid">
-            <label>Genus *
+            <label>Genus
               <select id="genusPick"></select>
               <input id="genus" class="hidden" list="genusList" placeholder="Type the genus" autocomplete="off"><datalist id="genusList"></datalist>
             </label>
-            <label>Species *<select id="speciesPick"></select></label>
+            <label>Species<select id="speciesPick"></select></label>
           </div>
         </div>
-        <label class="wide">Plant name * <small>— filled in for you; edit only if needed</small><input id="scientificName" required list="nameList" placeholder="Choose a genus and species above, or type the name" autocomplete="off" spellcheck="false"><datalist id="nameList"></datalist>
+        <label class="wide">Plant name <small>— filled in for you; edit only if needed</small><input id="scientificName" list="nameList" placeholder="Choose a genus and species above, or type the name" autocomplete="off" spellcheck="false"><datalist id="nameList"></datalist>
           <small id="nameCheck" class="namecheck"></small>
         </label>
 
