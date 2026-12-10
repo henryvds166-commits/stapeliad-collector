@@ -1,4 +1,26 @@
-# Stapeliad Collector — Version 1.7.1
+# Stapeliad Collector — Version 1.7.3
+
+## What's new in v1.7.3
+- **Add a new name** now has three choices: **A species** (not in the built-in list), **A new species found in the wild** (🆕) and **A hybrid** (✚, a cross made by a grower). The separate "natural hybrid" choice is removed, because natural hybrids are already recorded under the original genus and species list. Plants saved as a natural hybrid in v1.7.2 keep their name and tag.
+
+---
+
+# Version 1.7.2 notes
+
+## What's new in v1.7.2 — your own species, new species and hybrids
+- **Add a new name** (➕ at the bottom of the genus and species pick lists) now asks *What is it?*:
+  - **A species** not in the built-in list, e.g. *Huernia saudi-arabica*;
+  - **A new species found in the wild**, e.g. *Huernia alexis* (🆕 New species tag);
+  - **A natural hybrid**, e.g. *Huernia × alexis* (✚ Natural hybrid tag);
+  - **A garden hybrid**, e.g. *Huernia 'Red Dragon'* or *Huernia hystrix × zebrina* (✚ Hybrid tag). Only one parent known? *Huernia saudi-arabica × ?*
+- **Name it will get:** filled in for you, and you can change it to write the name exactly your way.
+- Mother and father plants can be recorded for both kinds of hybrid. Your own names show in the pick lists (★ species, 🆕 new species, ✚ hybrid) and go along in backups.
+- **Excel / CSV import understands hybrids:** names with ×, quote marks or the word "hybrid", a *Parents* column or a *Hybrid? (yes / no / natural)* column. Hybrids get the ✚ tag, keep their parents and photos, and are added to your own names. Genera like *× Huerniopsis* are kept correctly.
+- **Fix:** importing the app's own plant table (CSV) again now brings back the full plant names.
+
+---
+
+# Version 1.7.1 notes
 
 ## What's new in v1.7.1
 - **Gallery photos: you choose about flowering.** When you add photos **From gallery**, the app asks *Are these flowering photos?*: **Yes — it is flowering now**, **Yes — it flowered on this date** (the date is read from the photo and can be changed) or **No — just add the photos**. Only photos taken live with the camera count as flowering today automatically.

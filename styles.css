@@ -878,3 +878,6 @@ button.fa-btn:hover,button.fa-btn:focus-visible{border-color:var(--green);backgr
 .nn-mine ul{margin:6px 0 0;padding-left:18px}
 .nn-mine li{margin:4px 0}
 .nn-mine .smallbtn{margin-left:6px}
+.lbadge.hyb{background:#f3e8fb;color:#5b2a86}
+.newsp-tag{background:#e6f4ff;color:#124a78;border-color:#bcdcf5}
+.nn-final input{font-weight:600}

@@ -893,7 +893,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.1': 'Stapeliad-versamelaar v1.7.1',
+    'Stapeliad Collector v1.7.3': 'Stapeliad-versamelaar v1.7.3',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1065,6 +1065,24 @@
   Object.assign(AF_HTML, {
     nnIntro: 'Die ingeboude lys bly soos dit is. Name wat jy hier byvoeg, word in <strong>jou eie lys</strong> gehou, verskyn in die keuselyste (★ spesie, ✚ baster) en gaan saam in jou rugsteun.',
     nnHybHint: 'Met ’n basternaam heet die plant bv. <em>Huernia \'Red Dragon\'</em>; sonder een, bv. <em>Huernia hystrix × zebrina</em>. ’n Kruising tussen twee genusse? Tik die nuwe genusnaam, bv. <em>× Huerniopsis</em>.'
+  });
+
+
+  // ======== v1.7.2: new species and natural hybrids ========
+  Object.assign(AF, {
+    'Add a new name': 'Voeg ’n nuwe naam by',
+    'A species': '’n Spesie', '(not in the built-in list)': '(nie in die ingeboude lys nie)',
+    'A new species found in the wild': '’n Nuwe spesie in die natuur gevind', '(newly described or not yet described)': '(pas beskryf of nog nie beskryf nie)',
+    'A natural hybrid': '’n Natuurlike baster', '(a cross that happened in the wild)': '(’n kruising wat in die natuur gebeur het)',
+    'A hybrid': '’n Baster', 'A garden hybrid': '’n Tuinbaster', '(a cross made by a grower)': '(’n kruising deur ’n kweker gemaak)',
+    'Name it will get': 'Naam wat dit sal kry', '— filled in for you; change it to write it exactly your way': '— vir jou ingevul; verander dit om dit presies op jou manier te skryf',
+    'unknown? leave empty': 'onbekend? laat leeg',
+    'e.g. pillansii or saudi-arabica': 'bv. pillansii of saudi-arabica'
+  });
+  Object.assign(AF_HTML, {
+    nnIntro: 'Die ingeboude lys bly soos dit is. Name wat jy hier byvoeg, word in <strong>jou eie lys</strong> gehou, verskyn in die keuselyste (★ spesie, 🆕 nuwe spesie, ✚ baster) en gaan saam in jou rugsteun.',
+    nnNewNote: 'Vir ’n plant wat in die natuur gevind is en ’n nuwe spesie is (of sal wees), bv. <em>Huernia alexis</em>. Jy kan die persoon wat dit gevind het, die plek en die datum in die plant se notas byvoeg.',
+    nnHybHint: '’n Baster met ’n naam: <em>Huernia \'Red Dragon\'</em>; sonder ’n naam: <em>Huernia hystrix × zebrina</em>. Net een ouer bekend? Laat die ander leeg, bv. <em>Huernia saudi-arabica × ?</em>. ’n Kruising tussen twee genusse? Tik die nuwe genus, bv. <em>× Huerniopsis</em>.'
   });
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();

@@ -701,32 +701,37 @@
   </div>
 </dialog>
 
-<!-- ============ v1.7.1: add your own genus / species / hybrid ============ -->
+<!-- ============ v1.7.2: add your own genus / species / hybrid ============ -->
 <dialog id="newNameDialog" class="nn-dialog">
   <div class="dialoghead">
-    <div><p class="eyebrow">MY OWN NAMES</p><h2 id="nnTitle">Add a new species or hybrid</h2></div>
+    <div><p class="eyebrow">MY OWN NAMES</p><h2 id="nnTitle">Add a new name</h2></div>
     <button type="button" class="close" id="nnClose" aria-label="Close" onclick="document.getElementById('nnCancel').click()">×</button>
   </div>
   <div class="nn-body">
-    <p class="nn-intro" data-i18n="nnIntro">The built-in list stays as it is. Names you add here are kept in <strong>your own list</strong>, show in the pick lists (★ species, ✚ hybrid) and go along in your backups.</p>
+    <p class="nn-intro" data-i18n="nnIntro">The built-in list stays as it is. Names you add here are kept in <strong>your own list</strong>, show in the pick lists (★ species, 🆕 new species, ✚ hybrid) and go along in your backups.</p>
     <label>Genus<input id="nnGenus" list="nnGenusList" placeholder="e.g. Huernia — or a new genus" autocomplete="off" spellcheck="false"><datalist id="nnGenusList"></datalist></label>
     <fieldset class="nn-kind">
       <legend>What is it?</legend>
-      <label class="checkline"><input type="radio" name="nnKind" value="species" checked> <span><strong>A species</strong> <small>(natural, not yet in the list)</small></span></label>
-      <label class="checkline"><input type="radio" name="nnKind" value="hybrid"> <span><strong>A hybrid</strong> <small>(a cross between two plants)</small></span></label>
+      <label class="checkline"><input type="radio" name="nnKind" value="species" checked> <span><strong>A species</strong> <small>(not in the built-in list)</small></span></label>
+      <label class="checkline"><input type="radio" name="nnKind" value="new-species"> <span><strong>A new species found in the wild</strong> <small>(newly described or not yet described)</small></span></label>
+      <label class="checkline"><input type="radio" name="nnKind" value="hybrid"> <span><strong>A hybrid</strong> <small>(a cross made by a grower)</small></span></label>
     </fieldset>
     <div id="nnSpeciesBox">
-      <label>Species name<input id="nnEpithet" placeholder="e.g. pillansii" autocomplete="off" spellcheck="false"></label>
+      <label id="nnEpLabel">Species name <input id="nnEpithet" placeholder="e.g. pillansii or saudi-arabica" autocomplete="off" spellcheck="false"></label>
+      <small id="nnNewNote" class="field-hint hidden" data-i18n="nnNewNote">For a plant found in the wild that is (or will be) a new species, e.g. <em>Huernia alexis</em>. You can add the person who found it, the place and the date in the plant’s notes.</small>
     </div>
-    <div id="nnHybridBox" class="hidden">
+    <div id="nnHybNameBox" class="hidden">
       <label>Hybrid name <small>(optional)</small><input id="nnHybName" placeholder="e.g. Red Dragon" autocomplete="off"></label>
+    </div>
+    <div id="nnParentsBox" class="hidden">
       <div class="subgrid">
-        <label>Mother plant <small>(seed parent)</small><input id="nnMother" list="nnParentList" placeholder="e.g. Huernia hystrix" autocomplete="off" spellcheck="false"></label>
-        <label>Father plant <small>(pollen parent)</small><input id="nnFather" list="nnParentList" placeholder="e.g. Huernia zebrina" autocomplete="off" spellcheck="false"></label>
+        <label>Mother plant <small>(seed parent)</small><input id="nnMother" list="nnParentList" placeholder="e.g. Huernia saudi-arabica" autocomplete="off" spellcheck="false"></label>
+        <label>Father plant <small>(pollen parent)</small><input id="nnFather" list="nnParentList" placeholder="unknown? leave empty" autocomplete="off" spellcheck="false"></label>
       </div>
       <datalist id="nnParentList"></datalist>
-      <small class="field-hint" data-i18n="nnHybHint">With a hybrid name the plant is called e.g. <em>Huernia 'Red Dragon'</em>; without one, e.g. <em>Huernia hystrix × zebrina</em>. A cross between two genera? Type the new genus name, e.g. <em>× Huerniopsis</em>.</small>
+      <small class="field-hint" data-i18n="nnHybHint">A hybrid with a name: <em>Huernia 'Red Dragon'</em>; without a name: <em>Huernia hystrix × zebrina</em>. Only one parent known? Leave the other empty, e.g. <em>Huernia saudi-arabica × ?</em>. A cross between two genera? Type the new genus, e.g. <em>× Huerniopsis</em>.</small>
     </div>
+    <label class="nn-final">Name it will get <small>— filled in for you; change it to write it exactly your way</small><input id="nnFinal" autocomplete="off" spellcheck="false" placeholder="e.g. Huernia saudi-arabica × ?"></label>
     <p id="nnPreview" class="nn-preview"></p>
     <details class="nn-mine"><summary>My own names (<span id="nnMineCount">0</span>)</summary><ul id="nnMine"></ul></details>
   </div>

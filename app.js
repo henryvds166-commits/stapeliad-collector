@@ -116,7 +116,9 @@
   }
 
   function deriveGenus(name) {
-    const first = String(name || '').trim().split(/\s+/)[0] || '';
+    const words = String(name || '').trim().split(/\s+/);
+    if (/^[×xX]$/.test(words[0] || '') && words[1]) return `× ${words[1][0].toUpperCase()}${words[1].slice(1).toLowerCase()}`;
+    const first = words[0] || '';
     return first ? first[0].toUpperCase() + first.slice(1) : 'Unspecified';
   }
 
@@ -211,6 +213,7 @@
     p.forSale = parseBool(p.forSale);
     p.hybrid = parseBool(p.hybrid);
     p.parentage = str(p.parentage);
+    p.taxonType = ['new-species', 'natural-hybrid', 'garden-hybrid'].includes(p.taxonType) ? p.taxonType : (p.hybrid ? 'garden-hybrid' : '');
     p.forSaleQty = Math.min(999, Math.max(1, parseInt(p.forSaleQty, 10) || 1));
 
     if (Array.isArray(p.photos)) {
@@ -699,7 +702,7 @@
       p.dormancy ? `<span class="si-tag ${p.dormancy === 'winter' ? 'winter-tag' : p.dormancy === 'summer' ? 'summer-tag' : ''}">${esc(DORMANCY_LABELS[p.dormancy] || p.dormancy)}</span>` : '',
       p.quantity > 1 ? `<span class="si-tag qty-tag">🪴 ×${p.quantity}</span>` : '',
       p.colourForm ? `<span class="si-tag colour-tag">🎨 ${esc(p.colourForm)}</span>` : '',
-      p.hybrid ? `<span class="si-tag hybrid-tag" title="${esc(p.parentage)}">✚ ${esc(L('Hybrid', 'Baster'))}</span>` : '',
+      taxonTag(p),
       p.lastFlowered ? `<span class="si-tag flower-tag">🌸 ${esc(fmtDate(p.lastFlowered))}</span>` : (p.floweringSeason ? `<span class="si-tag flower-tag">${esc(p.floweringSeason)}</span>` : ''),
       p.status === 'deceased' ? `<span class="si-tag status-deceased">✝ ${esc(p.lossCause || 'Cause not recorded')}</span>` : '',
       dueCount ? `<span class="si-tag status-deceased">⚠ ${dueCount} due</span>` : '',
@@ -994,7 +997,7 @@
     sel.disabled = false;
     const list = genus === OTHER ? [] : speciesFor(genus);
     sel.innerHTML = (list.length ? '<option value="">— choose species —</option>' : '')
-      + list.map((n) => `<option value="${esc(n)}">${esc(n.split(' ').slice(1).join(' '))}${customKind(n) === 'hybrid' ? ' ✚' : customKind(n) ? ' ★' : ''}</option>`).join('')
+      + list.map((n) => `<option value="${esc(n)}">${esc(n.split(' ').slice(1).join(' '))}${isHybridKind(customKind(n)) ? ' ✚' : customKind(n) === 'new-species' ? ' 🆕' : customKind(n) ? ' ★' : ''}</option>`).join('')
       + (genus === OTHER ? '' : `<option value="${NEWNAME}">➕ Add a new species or hybrid…</option>`)
       + `<option value="${OTHER}">Not in the list — type the name…</option>`;
     sel.value = selected || (list.length ? '' : OTHER);
@@ -1069,9 +1072,12 @@
     const ownId = $('recordId').value;
     if (hit && hit.custom) {
       el.classList.add('ok');
-      el.innerHTML = hit.custom.kind === 'hybrid'
-        ? `✓ ${esc(L('Your own hybrid', 'Jou eie baster'))}${hit.custom.parentage ? ` (${esc(hit.custom.parentage)})` : ''}.`
-        : `✓ ${esc(L('In your own list (added by you).', 'In jou eie lys (deur jou bygevoeg).'))}`;
+      const ck = hit.custom.kind;
+      el.innerHTML = isHybridKind(ck)
+        ? `✓ ${esc(ck === 'natural-hybrid' ? L('Your own natural hybrid', 'Jou eie natuurlike baster') : L('Your own hybrid', 'Jou eie baster'))}${hit.custom.parentage ? ` (${esc(hit.custom.parentage)})` : ''}.`
+        : ck === 'new-species'
+          ? `✓ ${esc(L('Your own new species (newly found, not in the list yet).', 'Jou eie nuwe spesie (pas gevind, nog nie in die lys nie).'))}`
+          : `✓ ${esc(L('In your own list (added by you).', 'In jou eie lys (deur jou bygevoeg).'))}`;
       return;
     }
     if (hit) {
@@ -2158,7 +2164,7 @@
   const FULL_CSV_COLS = [
     'id', 'plantCode', 'status', 'family', 'genus', 'scientificName', 'author', 'acceptedName',
     'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock', 'dormancy',
-    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'hybrid', 'parentage', 'forSale', 'forSaleQty', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
+    'floweringSeason', 'lastFlowered', 'quantity', 'colourForm', 'hybrid', 'taxonType', 'parentage', 'forSale', 'forSaleQty', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'notes',
     'sourceLegality', 'permitNumber', 'citesAppendix', 'sensitiveLocality',
     'lossDate', 'lossCause', 'lossNotes', 'favourite'
   ];
@@ -2659,13 +2665,26 @@
     $('flowerGalleryBtn').addEventListener('click', () => $('flowerGalleryInput').click());
   }
 
-  // ---------- v1.7.1: your own genus, species and hybrid names ----------
+  // ---------- v1.7.2: your own genus, species and hybrid names ----------
   const NEWNAME = '__newname';
+  const KINDS = ['species', 'new-species', 'natural-hybrid', 'hybrid'];
+  const KIND_TAG = {
+    'new-species': ['🆕', 'New species', 'Nuwe spesie'],
+    'natural-hybrid': ['✚', 'Natural hybrid', 'Natuurlike baster'],
+    'garden-hybrid': ['✚', 'Hybrid', 'Baster'],
+    hybrid: ['✚', 'Hybrid', 'Baster']
+  };
+  function taxonTag(p) {
+    const t = KIND_TAG[p.taxonType] || (p.hybrid ? KIND_TAG.hybrid : null);
+    if (!t) return '';
+    const cls = p.taxonType === 'new-species' ? 'newsp-tag' : 'hybrid-tag';
+    return `<span class="si-tag ${cls}" title="${esc(p.parentage)}">${t[0]} ${esc(L(t[1], t[2]))}</span>`;
+  }
   function normalizeCustomNames(list) {
     return (Array.isArray(list) ? list : []).map((c) => ({
       genus: String(c.genus || '').replace(/\s+/g, ' ').trim(),
       name: String(c.name || '').replace(/\s+/g, ' ').trim(),
-      kind: c.kind === 'hybrid' ? 'hybrid' : 'species',
+      kind: KINDS.includes(c.kind) ? c.kind : 'species',
       parentage: String(c.parentage || '').trim(),
       addedAt: String(c.addedAt || '')
     })).filter((c) => c.genus && c.name);
@@ -2675,73 +2694,103 @@
     normalizeCustomNames(list).forEach((c) => { if (!have.has(normText(c.name))) { state.customNames.push(c); have.add(normText(c.name)); } });
     await saveMeta('customNames', state.customNames);
   }
+  function customEntry(name) { return state.customNames.find((x) => normText(x.name) === normText(name)) || null; }
   function customKind(name) {
-    const c = state.customNames.find((x) => normText(x.name) === normText(name));
+    const c = customEntry(name);
     return c ? c.kind : '';
   }
-  function isHybridName(name) { return /\s[×x]\s|^×|\s×|\bhybrid\b|\bbaster\b|['‘’"“”]/i.test(String(name || '')); }
+  const isHybridKind = (k) => k === 'hybrid' || k === 'natural-hybrid';
+  // "Huernia × alexis" (× straight before one small epithet) is written like a natural hybrid
+  function isNaturalHybridName(name) { return /^\S+(\s\S+)?\s+×\s?[a-z][a-z-]+$/.test(String(name || '').trim()) && !/^×/.test(String(name || '').trim()); }
+  function isHybridName(name) { return /\s[×x]\s|^×|\s×|\bhybrid\b|\bbaster\b|['‘’"“”]|\s[xX×]$/i.test(String(name || '')); }
   function hybridInfoFor(name, existing) {
-    const c = state.customNames.find((x) => normText(x.name) === normText(name));
-    if (c) return { hybrid: c.kind === 'hybrid', parentage: c.kind === 'hybrid' ? (c.parentage || (existing && existing.parentage) || '') : '' };
+    const c = customEntry(name);
+    if (c) {
+      const hy = isHybridKind(c.kind);
+      return {
+        hybrid: hy,
+        taxonType: c.kind === 'hybrid' ? 'garden-hybrid' : (c.kind === 'species' ? '' : c.kind),
+        parentage: hy ? (c.parentage || (existing && existing.parentage) || '') : ''
+      };
+    }
     const h = isHybridName(name);
-    return { hybrid: h, parentage: h ? ((existing && existing.parentage) || '') : '' };
+    return { hybrid: h, taxonType: h ? 'garden-hybrid' : '', parentage: h ? ((existing && existing.parentage) || '') : '' };
   }
   let newNameFrom = 'species';
+  let nnFinalTouched = false;
+  function nnKind() { return document.querySelector('input[name="nnKind"]:checked').value; }
   function openNewName(from) {
     newNameFrom = from;
     const g = $('genus').value.trim() && $('genusPick').value !== NEWNAME ? $('genus').value.trim() : '';
     $('nnGenus').value = from === 'genus' ? '' : g;
     $('nnGenusList').innerHTML = pickerGenera().map((x) => `<option value="${esc(x)}">`).join('');
-    $('nnEpithet').value = '';
-    $('nnHybName').value = '';
-    $('nnMother').value = '';
-    $('nnFather').value = '';
+    ['nnEpithet', 'nnHybName', 'nnMother', 'nnFather', 'nnFinal'].forEach((id) => { $(id).value = ''; });
+    nnFinalTouched = false;
     $('nnParentList').innerHTML = [...knownNameIndex().values()].map((x) => `<option value="${esc(x.name)}">`).join('');
     document.querySelector('input[name="nnKind"][value="species"]').checked = true;
-    $('nnTitle').textContent = from === 'genus' ? L('Add a new genus', 'Voeg ’n nuwe genus by') : L('Add a new species or hybrid', 'Voeg ’n nuwe spesie of baster by');
+    $('nnTitle').textContent = from === 'genus' ? L('Add a new genus', 'Voeg ’n nuwe genus by') : L('Add a new name', 'Voeg ’n nuwe naam by');
     renderNewName();
     $('newNameDialog').showModal();
     setTimeout(() => (from === 'genus' || !g ? $('nnGenus') : $('nnEpithet')).focus(), 50);
   }
-  function newNameValue() {
-    const kind = document.querySelector('input[name="nnKind"]:checked').value;
-    let genus = $('nnGenus').value.replace(/\s+/g, ' ').trim();
-    genus = genus.startsWith('×') ? '× ' + tidyName(genus.replace(/^×\s*/, '')) : tidyName(genus.split(' ')[0]);
-    const short = (n) => String(n || '').trim();
-    if (kind === 'species') {
-      const ep = $('nnEpithet').value.trim().toLowerCase().replace(/\s+/g, ' ');
-      return { kind, genus, name: genus && ep ? `${genus} ${ep}` : '', parentage: '' };
+  function nnGenusValue() {
+    const genus = $('nnGenus').value.replace(/\s+/g, ' ').trim();
+    return /^[×xX]\s*\S/.test(genus) && genus.length > 2 ? '× ' + tidyName(genus.replace(/^[×xX]\s*/, '').split(' ')[0]) : tidyName(genus.split(' ')[0]);
+  }
+  function autoName() {
+    const kind = nnKind();
+    const genus = nnGenusValue();
+    if (!genus) return '';
+    // species epithets are one word: "saudi arabica" -> "saudi-arabica"
+    const ep = $('nnEpithet').value.trim().toLowerCase().replace(/^×\s*/, '').replace(/\s+/g, '-');
+    const mother = $('nnMother').value.trim();
+    const father = $('nnFather').value.trim();
+    const strip = (n) => (n.startsWith(genus + ' ') ? n.slice(genus.length + 1) : n);
+    if (kind === 'species' || kind === 'new-species') return ep ? `${genus} ${ep}` : '';
+    if (kind === 'natural-hybrid') {
+      if (ep) return `${genus} × ${ep}`;
+      return mother || father ? `${genus} ${strip(mother || '?')} × ${strip(father || '?')}` : '';
     }
-    const mother = short($('nnMother').value);
-    const father = short($('nnFather').value);
-    const parentage = mother || father ? `${mother || '?'} × ${father || '?'}` : '';
-    let hyb = $('nnHybName').value.trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '');
-    let name = '';
-    if (genus && hyb) name = `${genus} '${hyb}'`;
-    else if (genus && (mother || father)) {
-      const strip = (n) => (n.startsWith(genus + ' ') ? n.slice(genus.length + 1) : n);
-      name = `${genus} ${strip(mother || '?')} × ${strip(father || '?')}`;
-    } else if (genus) name = `${genus} hybrid`;
+    const hyb = $('nnHybName').value.trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '');
+    if (hyb) return `${genus} '${hyb}'`;
+    if (mother || father) return `${genus} ${strip(mother || '?')} × ${strip(father || '?')}`;
+    return `${genus} hybrid`;
+  }
+  function newNameValue() {
+    const kind = nnKind();
+    const mother = $('nnMother').value.trim();
+    const father = $('nnFather').value.trim();
+    const hy = isHybridKind(kind);
+    const parentage = hy && (mother || father) ? `${mother || '?'} × ${father || '?'}` : '';
+    const name = ($('nnFinal').value || '').replace(/\s+/g, ' ').trim();
+    const genus = nnGenusValue() || deriveGenus(name);
     return { kind, genus, name, parentage };
   }
   function renderNewName() {
-    const kind = document.querySelector('input[name="nnKind"]:checked').value;
-    $('nnSpeciesBox').classList.toggle('hidden', kind !== 'species');
-    $('nnHybridBox').classList.toggle('hidden', kind !== 'hybrid');
+    const kind = nnKind();
+    const hy = isHybridKind(kind);
+    $('nnSpeciesBox').classList.toggle('hidden', kind === 'hybrid');
+    $('nnEpLabel').firstChild.textContent = kind === 'natural-hybrid' ? L('Name of the natural hybrid ', 'Naam van die natuurlike baster ') : L('Species name ', 'Spesienaam ');
+    $('nnEpithet').placeholder = kind === 'natural-hybrid' ? L('e.g. alexis', 'bv. alexis') : L('e.g. pillansii or saudi-arabica', 'bv. pillansii of saudi-arabica');
+    $('nnHybNameBox').classList.toggle('hidden', kind !== 'hybrid');
+    $('nnParentsBox').classList.toggle('hidden', !hy);
+    $('nnNewNote').classList.toggle('hidden', kind !== 'new-species');
+    if (!nnFinalTouched) $('nnFinal').value = autoName();
     const v = newNameValue();
     const known = v.name && knownNameIndex().get(normText(v.name));
+    const t = KIND_TAG[kind];
     $('nnPreview').innerHTML = v.name
-      ? `${esc(L('It will be called:', 'Dit sal heet:'))} <strong><em>${esc(v.name)}</em></strong>${v.kind === 'hybrid' ? ` <span class="si-tag hybrid-tag">✚ ${esc(L('Hybrid', 'Baster'))}</span>` : ''}${known ? `<br><small>${esc(L('This name is already in your list.', 'Hierdie naam is reeds in jou lys.'))}</small>` : ''}`
+      ? `${esc(L('It will be called:', 'Dit sal heet:'))} <strong><em>${esc(v.name)}</em></strong>${t ? ` <span class="si-tag ${kind === 'new-species' ? 'newsp-tag' : 'hybrid-tag'}">${t[0]} ${esc(L(t[1], t[2]))}</span>` : ''}${known ? `<br><small>${esc(L('This name is already in your list.', 'Hierdie naam is reeds in jou lys.'))}</small>` : ''}`
       : esc(L('Type a genus and a name.', 'Tik ’n genus en ’n naam.'));
-    $('nnSave').disabled = !v.name;
+    $('nnSave').disabled = !v.name || v.name.split(' ').length < 2;
   }
   async function saveNewName() {
     const v = newNameValue();
     if (!v.name) return;
-    if (!knownNameIndex().has(normText(v.name))) {
-      state.customNames.push({ ...v, addedAt: todayISO() });
-      await saveMeta('customNames', state.customNames);
-    }
+    const cur = customEntry(v.name);
+    if (cur) Object.assign(cur, { kind: v.kind, parentage: v.parentage || cur.parentage });
+    else if (!knownNameIndex().has(normText(v.name)) || v.kind !== 'species') state.customNames.push({ ...v, addedAt: todayISO() });
+    await saveMeta('customNames', state.customNames);
     $('newNameDialog').close();
     $('genus').value = v.genus;
     $('scientificName').value = v.name;
@@ -2758,13 +2807,14 @@
     const box = $('nnMine');
     if (!box) return;
     box.innerHTML = state.customNames.length
-      ? state.customNames.map((c, i) => `<li><em>${esc(c.name)}</em>${c.kind === 'hybrid' ? ' ✚' : ''}${c.parentage ? ` <small>(${esc(c.parentage)})</small>` : ''}
+      ? state.customNames.map((c, i) => `<li><em>${esc(c.name)}</em> ${c.kind === 'species' ? '★' : (KIND_TAG[c.kind] || KIND_TAG.hybrid)[0]}${c.parentage ? ` <small>(${esc(c.parentage)})</small>` : ''}
           <button type="button" class="smallbtn" data-del-name="${i}" aria-label="Remove">×</button></li>`).join('')
       : `<li class="muted">${esc(L('None yet.', 'Nog geen nie.'))}</li>`;
     $('nnMineCount').textContent = String(state.customNames.length);
   }
   function wireNewName() {
     ['nnGenus', 'nnEpithet', 'nnHybName', 'nnMother', 'nnFather'].forEach((id) => $(id).addEventListener('input', renderNewName));
+    $('nnFinal').addEventListener('input', () => { nnFinalTouched = Boolean($('nnFinal').value.trim()); renderNewName(); });
     document.querySelectorAll('input[name="nnKind"]').forEach((r) => r.addEventListener('change', renderNewName));
     $('nnSave').addEventListener('click', saveNewName);
     $('nnCancel').addEventListener('click', cancelNewName);
@@ -3970,17 +4020,21 @@
     ['colourForm', 'Colour variation / form', 'Kleurvariasie / vorm'],
     ['locality', 'Where it grows in the wild', 'Waar dit in die natuur groei'],
     ['acquiredFrom', 'Where you got it', 'Waar jy dit gekry het'],
-    ['notes', 'Notes', 'Notas']
+    ['notes', 'Notes', 'Notas'],
+    ['parentage', 'Parents of a hybrid (mother × father)', 'Ouers van ’n baster (moeder × vader)'],
+    ['hybrid', 'Hybrid? (yes / no)', 'Baster? (ja / nee)']
   ];
   const LIST_SYNONYMS = {
-    name: ['plant name', 'plantname', 'plantnaam', 'name', 'naam', 'scientific name', 'botanical name', 'species name', 'spesienaam', 'taxon', 'plant', 'plante'],
+    name: ['scientificname', 'scientific_name', 'plant name', 'plantname', 'plantnaam', 'name', 'naam', 'scientific name', 'botanical name', 'species name', 'spesienaam', 'taxon', 'plant', 'plante'],
     genus: ['genus', 'geslag', 'genera'],
     species: ['species', 'spesie', 'specie', 'epithet', 'sp'],
     quantity: ['quantity', 'qty', 'aantal', 'number', 'no of plants', 'number of plants', 'count', 'hoeveel', 'nr', 'no', 'pots', 'potte'],
-    colourForm: ['colour', 'color', 'kleur', 'colour form', 'form', 'vorm', 'variation', 'variasie', 'kleurvorm', 'flower colour', 'blomkleur'],
+    colourForm: ['colourform', 'colour', 'color', 'kleur', 'colour form', 'form', 'vorm', 'variation', 'variasie', 'kleurvorm', 'flower colour', 'blomkleur'],
     locality: ['locality', 'lokaliteit', 'location', 'origin', 'oorsprong', 'herkoms', 'provenance', 'province', 'provinsie', 'country', 'land', 'area', 'distribution', 'verspreiding'],
-    acquiredFrom: ['source', 'bron', 'from', 'bought from', 'supplier', 'nursery', 'kwekery', 'gekry by', 'where from'],
-    notes: ['notes', 'note', 'notas', 'nota', 'comments', 'comment', 'remarks', 'opmerkings', 'kommentaar']
+    acquiredFrom: ['acquiredfrom', 'source', 'bron', 'from', 'bought from', 'supplier', 'nursery', 'kwekery', 'gekry by', 'where from'],
+    notes: ['notes', 'note', 'notas', 'nota', 'comments', 'comment', 'remarks', 'opmerkings', 'kommentaar'],
+    parentage: ['parentage', 'parents', 'parent', 'ouers', 'cross', 'kruising', 'mother × father', 'mother x father', 'parents (mother × father)', 'hybrid parents', 'baster ouers', 'seed × pollen'],
+    hybrid: ['hybrid', 'baster', 'is hybrid', 'hybrid?', 'baster?']
   };
   const PLACE_AF = { 'Eastern Cape': 'Oos-Kaap', 'Free State': 'Vrystaat', 'North West': 'Noordwes', 'Northern Cape': 'Noord-Kaap', 'Western Cape': 'Wes-Kaap', Namibia: 'Namibië', Mozambique: 'Mosambiek', Zambia: 'Zambië', Tanzania: 'Tanzanië', Kenya: 'Kenia', Ethiopia: 'Ethiopië', Somalia: 'Somalië', Madagascar: 'Madagaskar', Yemen: 'Jemen', 'Saudi Arabia': 'Saoedi-Arabië' };
   const listState = { headers: [], rows: [], map: {}, items: [], fileName: '', zip: null, sheets: [], sheetIdx: 0, withPhotos: true, thumbs: new Map() };
@@ -4167,6 +4221,7 @@
   function tidyName(s) {
     const words = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
     if (!words.length) return '';
+    if (/^[×xX]$/.test(words[0]) && words.length > 1) return `× ${tidyName(words.slice(1).join(' '))}`;
     return words.map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : (i === 1 && /^[A-Za-z-]+$/.test(w) ? w.toLowerCase() : w))).join(' ');
   }
   function canonPlace(v) {
@@ -4195,10 +4250,16 @@
         quantity: Math.min(999, Math.max(1, parseInt(cell(r, 'quantity'), 10) || 1)),
         colourForm: cell(r, 'colourForm'), locality: canonPlace(cell(r, 'locality')),
         acquiredFrom: cell(r, 'acquiredFrom'), notes: cell(r, 'notes'),
+        parentage: cell(r, 'parentage').replace(/\s+[xX]\s+/g, ' × ').replace(/\s+/g, ' '),
         photos: (r.images || []).slice(0, 4)
       };
+      if (/^(unknown|onbekend|\?|-|n\/a)$/i.test(item.parentage)) item.parentage = '';
+      const hyCell = cell(r, 'hybrid');
+      const natCell = /natur|wild|veld/i.test(hyCell);
+      item.hybrid = natCell || (hyCell ? parseBool(hyCell) : false) || Boolean(item.parentage) || isHybridName(name) || isHybridKind(customKind(name));
+      item.natural = false;
       const hit = idx.get(normText(name));
-      if (hit) { item.kind = 'ok'; item.use = hit.name; } else {
+      if (item.hybrid) { item.kind = 'hybrid'; if (hit) item.use = hit.name; } else if (hit) { item.kind = 'ok'; item.use = hit.name; } else {
         const s = closestNames(name, 1)[0];
         item.kind = s ? 'fix' : 'new';
         item.suggest = s || '';
@@ -4214,6 +4275,7 @@
     const nOk = items.filter((i) => i.kind === 'ok').length;
     const nFix = items.filter((i) => i.kind === 'fix').length;
     const nNew = items.filter((i) => i.kind === 'new').length;
+    const nHyb = items.filter((i) => i.kind === 'hybrid').length;
     const nDup = items.filter((i) => i.dup).length;
     const nPhotos = items.reduce((s, i) => s + (i.photos.length ? 1 : 0), 0);
     $('listSheetWrap').classList.toggle('hidden', listState.sheets.length < 2);
@@ -4225,8 +4287,8 @@
     $('listPhotos').checked = listState.withPhotos;
     $('listPhotosText').textContent = L(`Also add the photos (${nPhotos} plants have one)`, `Voeg ook die foto’s by (${nPhotos} plante het een)`);
     $('listSummary').innerHTML = L(
-      `<strong>${items.length} plants</strong> found in <em>${esc(listState.fileName)}</em>: ${nOk} match the stapeliad list, ${nFix} may be misspelt, ${nNew} new names${nDup ? `, ${nDup} already in your app` : ''}.`,
-      `<strong>${items.length} plante</strong> gevind in <em>${esc(listState.fileName)}</em>: ${nOk} pas by die stapeliad-lys, ${nFix} is dalk verkeerd gespel, ${nNew} nuwe name${nDup ? `, ${nDup} reeds in jou toep` : ''}.`);
+      `<strong>${items.length} plants</strong> found in <em>${esc(listState.fileName)}</em>: ${nOk} match the stapeliad list, ${nHyb ? `${nHyb} hybrid${nHyb === 1 ? '' : 's'}, ` : ''}${nFix} may be misspelt, ${nNew} new names${nDup ? `, ${nDup} already in your app` : ''}.`,
+      `<strong>${items.length} plante</strong> gevind in <em>${esc(listState.fileName)}</em>: ${nOk} pas by die stapeliad-lys, ${nHyb ? `${nHyb} baster${nHyb === 1 ? '' : 's'}, ` : ''}${nFix} is dalk verkeerd gespel, ${nNew} nuwe name${nDup ? `, ${nDup} reeds in jou toep` : ''}.`);
     $('listRows').innerHTML = items.map((it, i) => {
       const meta = [it.quantity > 1 ? `🪴 ×${it.quantity}` : '', it.colourForm ? `🎨 ${esc(it.colourForm)}` : '', it.locality ? esc(window.t ? window.t(it.locality) : it.locality) : ''].filter(Boolean).join(' · ');
       let badge = '';
@@ -4234,6 +4296,7 @@
       else if (it.kind === 'fix') badge = it.use === it.name
         ? `<span class="lbadge fix">? ${esc(L('Did you mean', 'Bedoel jy'))} <button type="button" class="linkbtn" data-listfix="${i}"><em>${esc(it.suggest)}</em></button></span>`
         : `<span class="lbadge ok">✓ ${esc(L('Corrected from', 'Reggemaak van'))} “${esc(it.name)}” <button type="button" class="linkbtn" data-listunfix="${i}">${esc(L('undo', 'ontdoen'))}</button></span>`;
+      else if (it.kind === 'hybrid') badge = `<span class="lbadge hyb">✚ ${esc(it.natural ? L('Natural hybrid', 'Natuurlike baster') : L('Hybrid', 'Baster'))}${it.parentage ? ` · ${esc(it.parentage)}` : ''}</span>`;
       else badge = `<span class="lbadge new">${esc(L('New name – kept as typed', 'Nuwe naam – gehou soos getik'))}</span>`;
       const dup = it.dup ? `<label class="ldup">${esc(L('Already in your app:', 'Reeds in jou toep:'))} <select data-listdup="${i}">
           <option value="skip"${it.dupMode === 'skip' ? ' selected' : ''}>${esc(L('Skip it', 'Slaan oor'))}</option>
@@ -4340,6 +4403,7 @@
     btn.disabled = true;
     $('cancelList').disabled = true;
     let added = 0; let topped = 0; let photoCount = 0; let photoFailed = 0; let done = 0;
+    const newHybrids = [];
     let batch = [];
     const flush = async () => {
       if (!batch.length) return;
@@ -4362,14 +4426,18 @@
           batch.push(normalizePlant({
             id: uuid(), scientificName: it.use, genus: deriveGenus(it.use), status,
             quantity: it.quantity, colourForm: it.colourForm, locality: it.locality,
-            acquiredFrom: it.acquiredFrom, notes: it.notes, photos
+            acquiredFrom: it.acquiredFrom, notes: it.notes, photos,
+            hybrid: it.hybrid, parentage: it.hybrid ? it.parentage : '',
+            taxonType: it.hybrid ? (it.natural ? 'natural-hybrid' : 'garden-hybrid') : ''
           }));
+          if (it.hybrid) newHybrids.push({ genus: deriveGenus(it.use), name: it.use, kind: it.natural ? 'natural-hybrid' : 'hybrid', parentage: it.parentage, addedAt: todayISO() });
           added++;
         }
         done++;
         if (batch.length >= 20) await flush();
       }
       await flush();
+      if (newHybrids.length) await mergeCustomNames(newHybrids);
     } finally {
       btn.disabled = false;
       $('cancelList').disabled = false;
