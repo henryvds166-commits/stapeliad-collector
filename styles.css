@@ -884,3 +884,4 @@ button.fa-btn:hover,button.fa-btn:focus-visible{border-color:var(--green);backgr
 .source-toggle-row{display:flex;justify-content:flex-end;margin:-6px 0 10px}
 .source-toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);cursor:pointer;min-height:40px}
 .source-toggle input{width:20px;height:20px;accent-color:var(--green)}
+.welcome-again{text-align:center;margin:6px 0 14px}

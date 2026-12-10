@@ -1068,7 +1068,7 @@
   });
 
 
-  Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het' });
+  Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het', '👋 Show the Welcome steps again': '👋 Wys weer die Welkom-stappe' });
   // ======== v1.7.2: new species and natural hybrids ========
   Object.assign(AF, {
     'Add a new name': 'Voeg ’n nuwe naam by',

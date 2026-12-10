@@ -2,6 +2,7 @@
 
 ## What's new in v1.7.4
 - **Show where I got each plant** — a tick box on the main screen, under *My plants*. Untick it to hide where you got each plant (nursery, friend, plant fair …) from the plant cards; tick it to show it again. The information stays saved with each plant and shows when you tap **Edit**. The app remembers your choice on each phone or PC.
+- **👋 Show the Welcome steps again** — a button at the bottom of the app brings back the Welcome steps (Add your name, Add your first plant, Add the app to your Home Screen) after they were hidden with *Got it, hide this*.
 
 ---
 

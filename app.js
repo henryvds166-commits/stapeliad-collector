@@ -3325,6 +3325,12 @@
       refreshAll();
       showToast(state.advanced ? 'Advanced features are on.' : 'Simple mode: advanced features hidden. Nothing was deleted.');
     });
+    $('welcomeReopen').addEventListener('click', async () => {
+      state.welcomeDone = false;
+      await saveMeta('welcomeDone', false);
+      renderWelcome();
+      $('welcomeCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     $('welcomeDismiss').addEventListener('click', async () => {
       state.welcomeDone = true;
       await saveMeta('welcomeDone', true);
