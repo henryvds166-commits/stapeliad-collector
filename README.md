@@ -1,4 +1,11 @@
-# Stapeliad Collector — Version 1.7.5
+# Stapeliad Collector — Version 1.7.6
+
+## What's new in v1.7.6
+- See every photo of a plant: tap a card photo (or "📷 3 photos ›") and swipe, tap ‹ ›, or tap the small pictures.
+- Sturdier camera for phones where the in-app camera hung (e.g. Samsung Galaxy A57): each step has a time limit and falls back to a simpler setting.
+- New tick box "Use my phone's own camera app instead" under Add photos. The app also notices a camera that shows only a black screen and offers the phone's camera app.
+- Share a plant list: new tick box "📷 Include a photo of each plant" makes a Word document with one photo per plant, its colour form and how many.
+
 
 ## What's new in v1.7.5
 - Add a plant with only a photo. Don't know the genus or species? Take or choose a photo and tap Save. The plant goes under "❓ Not yet named" at the top of your collection.

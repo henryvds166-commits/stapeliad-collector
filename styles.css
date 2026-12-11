@@ -895,3 +895,20 @@ button,.btn,a.btn{touch-action:manipulation}
 .needs-name-tag{background:#fff1c2;color:#7a5a00;border:1px solid #e2c25a}
 .genus-group.unnamed-group>summary{background:#fff8e1}
 .addname-btn{background:#c9a227!important;color:#fff!important;border-color:#c9a227!important;font-weight:700}
+
+/* v1.7.6 photo viewer shows every photo of a plant */
+.lightbox-dialog{position:relative}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:72px;border:0;border-radius:12px;background:rgba(0,0,0,.55);color:#fff;font-size:44px;line-height:1;cursor:pointer;z-index:3}
+.lb-prev{left:6px}.lb-next{right:6px}
+.lb-nav:disabled{opacity:.25}
+.lb-foot{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px 12px;background:#0e1b15}
+.lb-foot #lbCount{font-weight:700;font-size:1.05rem}
+.lb-swipe{font-size:.85rem;opacity:.75}
+.lb-strip{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:2px}
+.lb-strip button{flex:0 0 auto;padding:0;border:2px solid transparent;border-radius:8px;background:none;cursor:pointer}
+.lb-strip button.on{border-color:#f2c94c}
+.lb-strip img{width:54px;height:54px;object-fit:cover;border-radius:6px;display:block}
+.photo-count-badge{cursor:pointer}
+.native-pref{display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;margin-top:.4rem}
+@keyframes pulseNative{0%,100%{box-shadow:0 0 0 0 rgba(242,201,76,.9)}50%{box-shadow:0 0 0 8px rgba(242,201,76,0)}}
+.pulse-native{animation:pulseNative 1.4s infinite;border-color:#f2c94c!important}

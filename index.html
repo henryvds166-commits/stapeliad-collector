@@ -278,8 +278,9 @@
       <div class="manage-icon">📄</div>
       <div>
         <h3>Share a plant list</h3>
-        <p data-i18n="shareIntro">A Word document with <strong>only genus and species names</strong>, grouped by genus — for other collectors or trading lists. No plant codes, localities, notes, permits or photos are included.</p>
+        <p data-i18n="shareIntro">A Word document with <strong>only genus and species names</strong>, grouped by genus — for other collectors or trading lists. Tick <strong>Include a photo</strong> to add one photo of each plant with its colour form. No plant codes, localities, notes or permits are included.</p>
         <label class="checkbox-row"><input type="checkbox" id="shareCollectionOnly" checked> Only plants in my collection (skip wishlist and losses)</label>
+        <label class="checkbox-row"><input type="checkbox" id="shareWithPhotos"> 📷 Include a photo of each plant</label>
         <button type="button" id="exportShare" class="btn secondary">Export plant list (Word)</button>
         <div class="sale-export">
           <p data-i18n="saleExportIntro"><strong>🛒 Plants for sale</strong> — a Word document with only the plants you marked <em>For sale</em>, how many of each, and their colour form.</p>
@@ -578,6 +579,7 @@
             <button type="button" id="takeMacroBtn" class="btn secondary macro-btn">🔬 Macro photo</button>
             <label class="btn secondary filebutton">🖼 From gallery<input id="photo" type="file" accept="image/*" multiple></label>
           </div>
+          <label class="native-pref"><input type="checkbox" class="native-pref-box" id="nativePrefPhotos"> <span>Use my phone’s own camera app instead</span></label>
         </div>
         <div class="wide">
           <div id="photoGallery" class="photo-gallery"></div>
@@ -933,6 +935,7 @@
       </div>
     </div>
     <p id="cameraStatus" class="treatnote"></p>
+    <label class="native-pref hidden" id="camNativePrefRow"><input type="checkbox" class="native-pref-box"> <span>Always use my phone’s camera app (for phones where the camera in the app does not work)</span></label>
     <div id="camThumbs" class="flower-thumbs"></div>
   </div>
   <div class="dialogactions">
@@ -1093,6 +1096,9 @@
     <span class="lightbox-tools"><button type="button" class="smallbtn" id="zoomToggle">🔍 Zoom</button><button type="button" class="close" id="closeLightbox" aria-label="Close photo">×</button></span>
   </div>
   <div class="lightbox-body" id="lightboxBody"><img id="lightboxImg" alt="Full size specimen photograph"></div>
+  <button type="button" class="lb-nav lb-prev hidden" id="lbPrev" aria-label="Previous photo">‹</button>
+  <button type="button" class="lb-nav lb-next hidden" id="lbNext" aria-label="Next photo">›</button>
+  <div class="lb-foot hidden" id="lbFoot"><span id="lbCount"></span><span class="lb-swipe" id="lbSwipe">Swipe or tap ‹ › to see the other photos</span><div class="lb-strip" id="lbStrip"></div></div>
 </dialog>
 
 <button type="button" id="fabAdd" class="fab" aria-label="Add a plant">＋ <span>Add plant</span></button>

@@ -799,7 +799,7 @@
           ${img
             ? `<img src="${img}" alt="${esc(showName(p))}" data-zoom-plant="${esc(p.id)}" loading="lazy" decoding="async">`
             : `<img class="ph-placeholder" src="brand-icon.jpg" alt="" aria-hidden="true">`}
-          ${p.photos.length > 1 ? `<span class="photo-count-badge">${p.photos.length} photos</span>` : ''}
+          ${p.photos.length > 1 ? `<span class="photo-count-badge" data-zoom-plant="${esc(p.id)}">📷 ${p.photos.length} ${esc(L('photos', 'foto’s'))} ›</span>` : ''}
         </div>
         <div class="plant-body">
           <h3>${esc(showName(p))}</h3>
@@ -1354,13 +1354,41 @@
   }
 
   // ---------- photos ----------
+  // v1.7.6: the viewer can step through every photo of a plant (swipe, arrows, or the little pictures)
+  const lb = { list: [], i: 0, title: '' };
+  let lbSwiped = 0;
   function openLightbox(dataUrl, caption) {
-    const clean = safeImageUrl(dataUrl);
-    if (!clean) return;
-    $('lightboxImg').src = clean;
-    $('lightboxCaption').textContent = caption || 'Specimen photograph';
+    if (!safeImageUrl(dataUrl)) return;
+    openGallery([{ dataUrl, label: '' }], 0, caption || 'Specimen photograph');
+  }
+  function openGallery(photos, start = 0, title = '') {
+    lb.list = (photos || []).filter((ph) => ph && safeImageUrl(ph.dataUrl));
+    if (!lb.list.length) return;
+    lb.i = Math.min(Math.max(0, start), lb.list.length - 1);
+    lb.title = title;
+    const many = lb.list.length > 1;
+    ['lbPrev', 'lbNext', 'lbFoot'].forEach((id) => $(id).classList.toggle('hidden', !many));
+    $('lbStrip').innerHTML = many ? lb.list.map((ph, k) => `<button type="button" data-lb="${k}" aria-label="${esc(L(`Photo ${k + 1}`, `Foto ${k + 1}`))}"><img src="${thumbSrc(ph) || safeImageUrl(ph.dataUrl)}" alt=""></button>`).join('') : '';
+    $('lbSwipe').textContent = L('Swipe or tap ‹ › to see the other photos', 'Swiep of tik ‹ › om die ander foto’s te sien');
+    lbShow();
+    if (!$('photoLightbox').open) $('photoLightbox').showModal();
+  }
+  function lbShow() {
+    const ph = lb.list[lb.i];
+    $('lightboxImg').src = safeImageUrl(ph.dataUrl);
     $('lightboxBody').classList.remove('zoomed');
-    $('photoLightbox').showModal();
+    const lab = ph.label ? (window.t ? window.t(ph.label) : ph.label) : '';
+    $('lightboxCaption').textContent = [lb.title, lab].filter(Boolean).join(' — ');
+    $('lbCount').textContent = L(`Photo ${lb.i + 1} of ${lb.list.length}`, `Foto ${lb.i + 1} van ${lb.list.length}`);
+    $('lbPrev').disabled = lb.i === 0;
+    $('lbNext').disabled = lb.i === lb.list.length - 1;
+    $('lbStrip').querySelectorAll('[data-lb]').forEach((b) => b.classList.toggle('on', Number(b.dataset.lb) === lb.i));
+    const on = $('lbStrip').querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  function lbStep(n) {
+    const j = lb.i + n;
+    if (j < 0 || j >= lb.list.length) return;
+    lb.i = j; lbShow();
   }
 
   function resizeImage(file, macro = false, maxOverride = 0) {
@@ -1521,8 +1549,51 @@
     $('nativeCamDialog').showModal();
   }
 
+  // v1.7.6: some phones (e.g. newer Samsung Galaxy models) hang on parts of the in-app camera.
+  // Every camera step now has a time limit with a simpler fallback, and the collector can choose the phone's own camera app.
+  const NATIVE_PREF_KEY = 'stapeliad-use-phone-camera';
+  function prefersNativeCamera() { try { return localStorage.getItem(NATIVE_PREF_KEY) === '1'; } catch (_) { return false; } }
+  function setNativePref(on) { try { if (on) localStorage.setItem(NATIVE_PREF_KEY, '1'); else localStorage.removeItem(NATIVE_PREF_KEY); } catch (_) { /* ignore */ } document.querySelectorAll('.native-pref-box').forEach((b) => { b.checked = on; }); }
+  function timeLimit(promise, ms, what) {
+    let t;
+    return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error(`${what} took too long`), { name: 'TimeoutError' })), ms); })])
+      .finally(() => clearTimeout(t));
+  }
+  function camFailed(reason) {
+    $('camShutter').disabled = true;
+    $('cameraStatus').innerHTML = L(
+      `The in-app camera did not start on this phone (${esc(reason)}). Tap <strong>📷 Phone camera app</strong> below to use your phone’s own camera. Tick “Always use my phone’s camera app” so it goes straight there next time.`,
+      `Die kamera in die app het nie op hierdie foon begin nie (${esc(reason)}). Tik <strong>📷 Foon se kameratoep</strong> hieronder om jou foon se eie kamera te gebruik. Merk “Gebruik altyd my foon se kameratoep” sodat dit volgende keer reguit soontoe gaan.`);
+    $('camNative').classList.add('pulse-native');
+    $('camNativePrefRow').classList.remove('hidden');
+    $('cameraStage').classList.add('hidden');
+    $('camShutter').classList.add('hidden');
+    setTimeout(() => $('cameraStatus').scrollIntoView({ block: 'center' }), 50);
+  }
+
+  async function cameraShowsLight(v, ms) {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 24;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      try {
+        g.drawImage(v, 0, 0, 32, 24);
+        const px = g.getImageData(0, 0, 32, 24).data;
+        let max = 0;
+        for (let i = 0; i < px.length; i += 4) max = Math.max(max, px[i], px[i + 1], px[i + 2]);
+        if (max > 14) return true;
+      } catch (_) { return true; }   // can't check: assume it works
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return false;
+  }
+
   function openCamera({ label = 'Flower face', title = 'Take photo', onPhotos }) {
-    if (!cameraSupported()) { nativeCameraWithTip(label, onPhotos); return; }
+    if (!cameraSupported() || prefersNativeCamera()) { nativeCameraWithTip(label, onPhotos); return; }
+    $('camNative').classList.remove('pulse-native');
+    $('camNativePrefRow').classList.add('hidden');
+    $('cameraStage').classList.remove('hidden');
+    $('camShutter').classList.remove('hidden');
     cam.onPhotos = onPhotos;
     cam.count = 0;
     cam.torch = false;
@@ -1542,24 +1613,49 @@
   }
 
   async function startCameraStream() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
-        audio: false
-      });
-      if (!$('cameraDialog').open) { stream.getTracks().forEach((t) => t.stop()); return; }
-      cam.stream = stream;
-      cam.track = stream.getVideoTracks()[0];
-      const v = $('cameraVideo');
-      v.srcObject = stream;
-      await v.play().catch(() => {});
-      cam.caps = typeof cam.track.getCapabilities === 'function' ? cam.track.getCapabilities() : {};
-      setupCamControls();
-      await applyCamMode();
-    } catch (err) {
-      $('camShutter').disabled = true;
-      $('cameraStatus').innerHTML = `Could not start the camera (${esc(err.message || err.name)}). Tap <strong>Phone camera app</strong> to use your phone's own camera instead.`;
+    // Try the sharpest setting first, then simpler ones. A phone that refuses or freezes on one gets the next.
+    const tries = [
+      { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      { facingMode: 'environment' },
+      true
+    ];
+    let lastErr = null, timeouts = 0;
+    for (const video of tries) {
+      if (!$('cameraDialog').open) return;
+      let stream = null;
+      try {
+        stream = await timeLimit(navigator.mediaDevices.getUserMedia({ video, audio: false }), 10000, 'Starting the camera');
+        if (!$('cameraDialog').open) { stream.getTracks().forEach((t) => t.stop()); return; }
+        const v = $('cameraVideo');
+        v.srcObject = stream;
+        await timeLimit(v.play(), 5000, 'Showing the picture').catch(() => {});
+        // wait for real pictures from the camera, not just an empty stream
+        const t0 = Date.now();
+        while (!v.videoWidth && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 100));
+        if (!v.videoWidth) throw Object.assign(new Error('the camera sent no picture'), { name: 'NoPicture' });
+        // v1.7.6: some Samsung phones send a picture that stays completely black. Look for ~3 s before giving up on this setting.
+        if (!(await cameraShowsLight(v, 3000))) throw Object.assign(new Error(L('the camera showed only a black picture', 'die kamera het net ’n swart prent gewys')), { name: 'BlackPicture' });
+        cam.stream = stream;
+        cam.track = stream.getVideoTracks()[0];
+        $('cameraStatus').textContent = '';
+        try { cam.caps = typeof cam.track.getCapabilities === 'function' ? cam.track.getCapabilities() : {}; } catch (_) { cam.caps = {}; }
+        try { setupCamControls(); } catch (_) { /* controls are optional */ }
+        await timeLimit(applyCamMode(), 6000, 'Setting focus').catch(() => {});
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        $('cameraVideo').srcObject = null;
+        if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) break;   // permission refused: trying again won't help
+        if (err && err.name === 'TimeoutError' && ++timeouts >= 2) break;   // a camera that hangs twice won't start: offer the phone's camera app
+      }
     }
+    camFailed(lastErr && lastErr.name === 'NotAllowedError'
+      ? L('camera permission was not given', 'kamera-toestemming is nie gegee nie')
+      : lastErr && lastErr.name === 'TimeoutError' ? L('it took too long', 'dit het te lank gevat')
+        : lastErr && lastErr.name === 'BlackPicture' ? L('it showed only a black screen', 'dit het net ’n swart skerm gewys')
+        : (lastErr && (lastErr.message || lastErr.name)) || 'unknown');
   }
 
   function stopCamera() {
@@ -1606,9 +1702,9 @@
   async function applyCamConstraint(adv) {
     if (!cam.track || !Object.keys(adv).length) return false;
     const merged = { ...(cam.cur || {}), ...adv };
-    try { await cam.track.applyConstraints({ advanced: [merged] }); cam.cur = merged; return true; }
+    try { await timeLimit(cam.track.applyConstraints({ advanced: [merged] }), 2500, 'Camera setting'); cam.cur = merged; return true; }
     catch (_) {
-      try { if (cam.cur && Object.keys(cam.cur).length) await cam.track.applyConstraints({ advanced: [cam.cur] }); } catch (_) { /* keep going */ }
+      try { if (cam.cur && Object.keys(cam.cur).length) await timeLimit(cam.track.applyConstraints({ advanced: [cam.cur] }), 2500, 'Camera setting'); } catch (_) { /* keep going */ }
       return false;
     }
   }
@@ -1871,17 +1967,21 @@
         try { burst = await grabBurst(nBurst); } catch (_) { burst = null; }
         if (burst) { blob = burst.blob; rateAtShot = burst.rate; }
       }
-      if (!blob && 'ImageCapture' in window) {
-        try { blob = await new window.ImageCapture(cam.track).takePhoto(); } catch (_) { blob = null; }
+      if (!blob && 'ImageCapture' in window && !cam.skipImageCapture) {
+        try { blob = await timeLimit(new window.ImageCapture(cam.track).takePhoto(), 4000, 'Taking the photo'); }
+        catch (e) { blob = null; if (e && e.name === 'TimeoutError') cam.skipImageCapture = true; }   // hung once: use the picture on screen from now on
+        if (blob && !blob.size) blob = null;
       }
       if (!blob) {
         const v = $('cameraVideo');
+        if (!v.videoWidth) throw new Error(L('the camera is not sending a picture. Tap 📷 Phone camera app.', 'die kamera stuur nie ’n prent nie. Tik 📷 Foon se kameratoep.'));
         const canvas = document.createElement('canvas');
         canvas.width = v.videoWidth;
         canvas.height = v.videoHeight;
         canvas.getContext('2d').drawImage(v, 0, 0);
         blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.95));
       }
+      if (!blob) throw new Error(L('no picture came from the camera', 'geen prent het van die kamera gekom nie'));
       const flash = $('cameraFlash');
       flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
       if (enh.on) $('camHint').textContent = '✨ Enhancing…';
@@ -1902,6 +2002,7 @@
       }
     } catch (err) {
       $('cameraStatus').textContent = `Could not take the photo: ${err.message}`;
+      $('camNativePrefRow').classList.remove('hidden');
     } finally {
       cam.busy = false;
       $('camShutter').disabled = false;
@@ -2998,9 +3099,111 @@
     ], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
 
+  // v1.7.6: Word list with one photo per plant (each pot on its own row, with colour form and how many)
+  function jpegForWord(dataUrl, maxSide = 900) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(async (b) => resolve(b ? { bytes: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height } : null), 'image/jpeg', 0.82);
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+  function bestPhoto(p) {
+    return p.photos.find((ph) => ph.label === 'Flower face') || p.photos[0] || null;
+  }
+  async function exportPhotoList(list) {
+    const af = isAf();
+    showNotice(af ? 'Besig om die Word-dokument met foto’s te maak…' : 'Making the Word document with photos…');
+    const sorted = [...list].sort((a, b) => (b.genus === UNNAMED_GENUS) - (a.genus === UNNAMED_GENUS) || (a.genus || '').localeCompare(b.genus || '') || a.scientificName.localeCompare(b.scientificName) || String(a.colourForm || '').localeCompare(String(b.colourForm || '')));
+    const media = [];
+    const body = [];
+    const genera = new Set(sorted.filter((p) => !p.unnamed).map((p) => p.genus));
+    const withPhoto = sorted.filter((p) => p.photos.length).length;
+    const subtitle = (af
+      ? `${state.ownerName ? `Versameling van ${state.ownerName} · ` : ''}${sorted.length} ${sorted.length === 1 ? 'plant' : 'plante'} in ${genera.size} ${genera.size === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`
+      : `${state.ownerName ? `Collection of ${state.ownerName} · ` : ''}${sorted.length} ${sorted.length === 1 ? 'plant' : 'plants'} in ${genera.size} ${genera.size === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`);
+    body.push(wPara([{ text: af ? 'Stapeliad-versamelaar — Plantlys met foto’s' : 'Stapeliad Collector — Plant list with photos', bold: true, size: 36, color: '183D32' }], { spaceAfter: 60 }));
+    body.push(wPara([{ text: subtitle, size: 20, color: '68766F' }], { spaceAfter: trialLocked() ? 60 : 240 }));
+    if (trialLocked()) body.push(wPara([{ text: af ? 'DEMO-KOPIE — gemaak met die demo-weergawe van Stapeliad-versamelaar' : 'DEMO COPY — made with the demo version of Stapeliad Collector', bold: true, size: 18, color: '9A7A2A' }], { spaceAfter: 240 }));
+    const PHOTO_W = 1980000; // 5.5 cm
+    const MAX_H = 2340000;  // 6.5 cm
+    const border = '<w:top w:val="single" w:sz="4" w:color="D5DDD8"/><w:left w:val="nil"/><w:bottom w:val="single" w:sz="4" w:color="D5DDD8"/><w:right w:val="nil"/><w:insideH w:val="single" w:sz="4" w:color="D5DDD8"/><w:insideV w:val="nil"/>';
+    let rows = [];
+    let curGenus = null;
+    const flush = () => {
+      if (!rows.length) return;
+      body.push(`<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="3400"/><w:gridCol w:w="6238"/></w:tblGrid>${rows.join('')}</w:tbl>`);
+      body.push(wPara([{ text: '' }], { spaceAfter: 0 }));
+      rows = [];
+    };
+    for (const p of sorted) {
+      if (p.genus !== curGenus) {
+        flush();
+        curGenus = p.genus;
+        const count = sorted.filter((x) => x.genus === curGenus).length;
+        body.push(wPara([{ text: p.unnamed ? (af ? 'Nog nie benoem nie' : 'Not yet named') : curGenus, bold: true, italic: !p.unnamed, size: 26, color: '183D32' }, { text: `  (${count})`, size: 20, color: '68766F' }], { spaceBefore: 200, spaceAfter: 60, keepNext: true }));
+      }
+      let pic = `<w:p><w:r><w:rPr><w:i/><w:color w:val="98A39D"/><w:sz w:val="18"/></w:rPr><w:t>${xmlEsc(af ? '(geen foto nie)' : '(no photo)')}</w:t></w:r></w:p>`;
+      const ph = bestPhoto(p);
+      const j = ph ? await jpegForWord(ph.dataUrl) : null;
+      if (j) {
+        const n = media.length + 1;
+        media.push(j.bytes);
+        let cx = PHOTO_W, cy = Math.round(PHOTO_W * j.h / j.w);
+        if (cy > MAX_H) { cx = Math.round(cx * MAX_H / cy); cy = MAX_H; }
+        pic = `<w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Photo ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="photo${n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+      }
+      const name = p.unnamed ? [{ text: showName(p), bold: true, size: 24 }] : nameRuns(p.scientificName, 24).map((r) => ({ ...r, bold: true }));
+      const lines = [wPara(name, { spaceAfter: 40 })];
+      if (p.acceptedName) lines.push(wPara([{ text: `→ ${p.acceptedName}`, italic: true, size: 20, color: '68766F' }], { spaceAfter: 40 }));
+      if (p.hybrid && p.parentage) lines.push(wPara([{ text: `${af ? 'Ouers' : 'Parents'}: ${p.parentage}`, size: 20 }], { spaceAfter: 40 }));
+      if (p.colourForm) lines.push(wPara([{ text: `${af ? 'Kleurvorm' : 'Colour form'}: `, size: 20, color: '68766F' }, { text: window.t ? window.t(p.colourForm) : p.colourForm, size: 20 }], { spaceAfter: 40 }));
+      if ((p.quantity || 1) > 1) lines.push(wPara([{ text: `${af ? 'Hoeveel' : 'How many'}: `, size: 20, color: '68766F' }, { text: String(p.quantity), size: 20 }], { spaceAfter: 40 }));
+      if (p.status === 'reference') lines.push(wPara([{ text: af ? 'Wenslys' : 'Wishlist', size: 18, color: '9A7A2A' }], { spaceAfter: 40 }));
+      if (p.forSale && isPot(p)) lines.push(wPara([{ text: `🛒 ${af ? 'Te koop' : 'For sale'}${p.forSaleQty > 1 ? ` (${p.forSaleQty})` : ''}`, size: 20, color: '1F6B2E', bold: true }], { spaceAfter: 40 }));
+      rows.push(`<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="3400" w:type="dxa"/></w:tcPr>${pic}</w:tc><w:tc><w:tcPr><w:tcW w:w="6238" w:type="dxa"/></w:tcPr>${lines.join('')}</w:tc></w:tr>`);
+    }
+    flush();
+    if (state.license) body.push(wPara([{ text: `${af ? 'Stapeliad-versamelaar · Gelisensieer aan' : 'Stapeliad Collector · Licensed to'} ${state.license.name}`, italic: true, size: 18, color: '68766F' }], { spaceBefore: 360 }));
+    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+    const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+    const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map((_, i) => `<Relationship Id="rImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/photo${i + 1}.jpg"/>`).join('')}</Relationships>`;
+    const blob = zipStore([
+      { name: '[Content_Types].xml', data: types },
+      { name: '_rels/.rels', data: rels },
+      { name: 'word/document.xml', data: doc },
+      { name: 'word/_rels/document.xml.rels', data: docRels },
+      ...media.map((bytes, i) => ({ name: `word/media/photo${i + 1}.jpg`, data: bytes }))
+    ], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${af ? 'stapeliad-plantlys-met-fotos' : 'stapeliad-plant-list-with-photos'}-${todayISO()}.docx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showNotice(af ? `Plantlys met foto’s as Word-dokument uitgevoer: ${sorted.length} plante, ${withPhoto} met ’n foto.` : `Plant list with photos exported as a Word document: ${sorted.length} plants, ${withPhoto} with a photo.`);
+  }
+
   function exportShareList() {
     const collectionOnly = $('shareCollectionOnly').checked;
-    const list = state.plants.filter((p) => (collectionOnly ? isPot(p) : p.status !== 'deceased'));
+    if ($('shareWithPhotos').checked) {
+      const listP = state.plants.filter((p) => (collectionOnly ? isPot(p) : p.status !== 'deceased'));
+      if (!listP.length) { showNotice(collectionOnly ? 'No plants in your collection yet — nothing to export.' : 'No plants to export.'); return; }
+      exportPhotoList(listP);
+      return;
+    }
+    const list = state.plants.filter((p) => !p.unnamed && (collectionOnly ? isPot(p) : p.status !== 'deceased'));
     if (!list.length) {
       showNotice(collectionOnly ? 'No plants in your collection yet — nothing to export.' : 'No plants to export.');
       return;
@@ -3323,7 +3526,7 @@
       const zoomImg = e.target.closest('[data-zoom-plant]');
       if (zoomImg) {
         const p = state.plants.find((x) => x.id === zoomImg.dataset.zoomPlant);
-        if (p && p.photos[0]) openLightbox(p.photos[0].dataUrl, `${p.scientificName} — ${p.photos[0].label}`);
+        if (p && p.photos.length) openGallery(p.photos, 0, showName(p));
       }
     });
 
@@ -3553,7 +3756,7 @@
       const zoom = e.target.closest('[data-zoom-working]');
       if (zoom) {
         const ph = workingPhotos[Number(zoom.dataset.zoomWorking)];
-        if (ph) openLightbox(ph.dataUrl, `${$('scientificName').value || 'Specimen'} — ${ph.label}`);
+        if (ph) openGallery(workingPhotos, Number(zoom.dataset.zoomWorking), $('scientificName').value || L('Specimen', 'Plant'));
       }
     };
     $('photoGallery').addEventListener('click', galleryClick);
@@ -3686,6 +3889,7 @@
     $('camDone').addEventListener('click', () => $('cameraDialog').close());
     $('closeCamera').addEventListener('click', () => $('cameraDialog').close());
     $('cameraDialog').addEventListener('close', stopCamera);
+    document.querySelectorAll('.native-pref-box').forEach((b) => { b.checked = prefersNativeCamera(); b.addEventListener('change', () => setNativePref(b.checked)); });
     $('camNative').addEventListener('click', () => {
       const { label, onPhotos } = { label: cam.label, onPhotos: cam.onPhotos };
       $('cameraDialog').close();
@@ -3717,7 +3921,7 @@
       const z = e.target.closest('[data-zoom-shot]');
       if (z) {
         const ph = state.flowerShots[Number(z.dataset.zoomShot)];
-        if (ph) openLightbox(ph.dataUrl, ph.label);
+        if (ph) openGallery(state.flowerShots, Number(z.dataset.zoomShot), '');
       }
     });
     $('saveFlower').addEventListener('click', saveFlowering);
@@ -3726,8 +3930,26 @@
 
     // Lightbox
     $('closeLightbox').addEventListener('click', () => $('photoLightbox').close());
+    $('lbPrev').addEventListener('click', () => lbStep(-1));
+    $('lbNext').addEventListener('click', () => lbStep(1));
+    $('lbStrip').addEventListener('click', (e) => { const b = e.target.closest('[data-lb]'); if (b) { lb.i = Number(b.dataset.lb); lbShow(); } });
+    $('photoLightbox').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); lbStep(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); lbStep(-1); }
+    });
+    {
+      let sx = null, sy = 0, multi = false;
+      const body = $('lightboxBody');
+      body.addEventListener('touchstart', (e) => { multi = e.touches.length > 1; if (!multi) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+      body.addEventListener('touchmove', (e) => { if (e.touches.length > 1) multi = true; }, { passive: true });
+      body.addEventListener('touchend', (e) => {
+        if (sx === null || multi || body.classList.contains('zoomed')) { sx = null; return; }
+        const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+        sx = null;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { lbStep(dx < 0 ? 1 : -1); lbSwiped = Date.now(); }
+      });
+    }
     $('zoomToggle').addEventListener('click', () => $('lightboxBody').classList.toggle('zoomed'));
-    $('lightboxImg').addEventListener('click', () => $('lightboxBody').classList.toggle('zoomed'));
+    $('lightboxImg').addEventListener('click', () => { if (Date.now() - lbSwiped > 400) $('lightboxBody').classList.toggle('zoomed'); });
     $('photoLightbox').addEventListener('click', (e) => {
       if (e.target === $('photoLightbox')) $('photoLightbox').close();
     });
