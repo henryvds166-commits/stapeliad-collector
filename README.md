@@ -4,6 +4,7 @@
 - See every photo of a plant: tap a card photo (or "📷 3 photos ›") and swipe, tap ‹ ›, or tap the small pictures.
 - Sturdier camera for phones where the in-app camera hung (e.g. Samsung Galaxy A57): each step has a time limit and falls back to a simpler setting.
 - New tick box "Use my phone's own camera app instead" under Add photos. The app also notices a camera that shows only a black screen and offers the phone's camera app.
+- 🗑 Delete button by each photo (in the plant form and in the photo viewer).
 - Share a plant list: new tick box "📷 Include a photo of each plant" makes a Word document with one photo per plant, its colour form and how many.
 
 

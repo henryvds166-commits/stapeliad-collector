@@ -933,7 +933,7 @@
         <img src="${safeImageUrl(ph.dataUrl)}" alt="${esc(ph.label)}" data-zoom-working="${idx}">
         <div class="photo-item-foot">
           <span>${esc(ph.label)}${ev ? ` · 🌸 ${esc(fmtDate(ev.date))}` : ''}</span>
-          <button type="button" class="smallbtn" data-remove-photo="${idx}" aria-label="Remove photo">×</button>
+          <button type="button" class="smallbtn photo-del" data-remove-photo="${idx}" aria-label="${esc(L('Delete photo', 'Skrap foto'))}">🗑 ${esc(L('Delete', 'Skrap'))}</button>
         </div>
       </div>`;
   }
@@ -1361,9 +1361,15 @@
     if (!safeImageUrl(dataUrl)) return;
     openGallery([{ dataUrl, label: '' }], 0, caption || 'Specimen photograph');
   }
-  function openGallery(photos, start = 0, title = '') {
-    lb.list = (photos || []).filter((ph) => ph && safeImageUrl(ph.dataUrl));
+  function openGallery(photos, start = 0, title = '', from = null) {
+    const all = photos || [];
+    lb.from = from;   // { kind: 'plant', id } or { kind: 'working' }: where a deleted photo is removed from
+    lb.orig = [];
+    lb.list = all.filter((ph, k) => { const ok = ph && safeImageUrl(ph.dataUrl); if (ok) lb.orig.push(k); return ok; });
     if (!lb.list.length) return;
+    const okStart = lb.orig.indexOf(start); if (okStart >= 0) start = okStart;
+    $('lbDelete').classList.toggle('hidden', !from);
+    $('lbDelete').textContent = `🗑 ${L('Delete', 'Skrap')}`;
     lb.i = Math.min(Math.max(0, start), lb.list.length - 1);
     lb.title = title;
     const many = lb.list.length > 1;
@@ -1384,6 +1390,27 @@
     $('lbNext').disabled = lb.i === lb.list.length - 1;
     $('lbStrip').querySelectorAll('[data-lb]').forEach((b) => b.classList.toggle('on', Number(b.dataset.lb) === lb.i));
     const on = $('lbStrip').querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  async function lbDeleteCurrent() {
+    if (!lb.from) return;
+    if (!window.confirm(L('Delete this photo?', 'Skrap hierdie foto?'))) return;
+    const k = lb.orig[lb.i];
+    if (lb.from.kind === 'working') {
+      workingPhotos.splice(k, 1);
+      renderPhotoGallery();
+      renderFlowerLog();
+      showNotice(L('Photo deleted. Tap Save to keep the change.', 'Foto geskrap. Tik Stoor om die verandering te hou.'));
+      openGallery(workingPhotos, Math.min(k, workingPhotos.length - 1), lb.title, lb.from);
+    } else {
+      const p = state.plants.find((x) => x.id === lb.from.id);
+      if (!p) return;
+      const photos = p.photos.filter((_, j) => j !== k);
+      await savePlant({ ...p, photos });
+      renderCollection();
+      showNotice(L('Photo deleted.', 'Foto geskrap.'));
+      openGallery(photos, Math.min(k, photos.length - 1), lb.title, lb.from);
+    }
+    if (!lb.list.length || !(lb.from.kind === 'working' ? workingPhotos.length : (state.plants.find((x) => x.id === lb.from.id) || { photos: [] }).photos.length)) $('photoLightbox').close();
   }
   function lbStep(n) {
     const j = lb.i + n;
@@ -3526,7 +3553,7 @@
       const zoomImg = e.target.closest('[data-zoom-plant]');
       if (zoomImg) {
         const p = state.plants.find((x) => x.id === zoomImg.dataset.zoomPlant);
-        if (p && p.photos.length) openGallery(p.photos, 0, showName(p));
+        if (p && p.photos.length) openGallery(p.photos, 0, showName(p), { kind: 'plant', id: p.id });
       }
     });
 
@@ -3748,6 +3775,7 @@
     const galleryClick = (e) => {
       const rem = e.target.closest('[data-remove-photo]');
       if (rem) {
+        if (!window.confirm(L('Delete this photo?', 'Skrap hierdie foto?'))) return;
         workingPhotos.splice(Number(rem.dataset.removePhoto), 1);
         renderPhotoGallery();
         renderFlowerLog();
@@ -3756,7 +3784,7 @@
       const zoom = e.target.closest('[data-zoom-working]');
       if (zoom) {
         const ph = workingPhotos[Number(zoom.dataset.zoomWorking)];
-        if (ph) openGallery(workingPhotos, Number(zoom.dataset.zoomWorking), $('scientificName').value || L('Specimen', 'Plant'));
+        if (ph) openGallery(workingPhotos, Number(zoom.dataset.zoomWorking), $('scientificName').value || L('Specimen', 'Plant'), { kind: 'working' });
       }
     };
     $('photoGallery').addEventListener('click', galleryClick);
@@ -3931,6 +3959,7 @@
     // Lightbox
     $('closeLightbox').addEventListener('click', () => $('photoLightbox').close());
     $('lbPrev').addEventListener('click', () => lbStep(-1));
+    $('lbDelete').addEventListener('click', () => lbDeleteCurrent());
     $('lbNext').addEventListener('click', () => lbStep(1));
     $('lbStrip').addEventListener('click', (e) => { const b = e.target.closest('[data-lb]'); if (b) { lb.i = Number(b.dataset.lb); lbShow(); } });
     $('photoLightbox').addEventListener('keydown', (e) => {

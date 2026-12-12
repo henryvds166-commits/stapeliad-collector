@@ -912,3 +912,7 @@ button,.btn,a.btn{touch-action:manipulation}
 .native-pref{display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;margin-top:.4rem}
 @keyframes pulseNative{0%,100%{box-shadow:0 0 0 0 rgba(242,201,76,.9)}50%{box-shadow:0 0 0 8px rgba(242,201,76,0)}}
 .pulse-native{animation:pulseNative 1.4s infinite;border-color:#f2c94c!important}
+
+/* delete buttons on photos */
+.photo-del{color:#a3261b!important;border-color:#e3a49c!important;background:#fff5f4!important;font-weight:700;white-space:nowrap}
+.lb-del{background:#fff5f4!important;color:#a3261b!important;border-color:#e3a49c!important;font-weight:700;margin-right:6px}

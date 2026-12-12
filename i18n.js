@@ -1079,6 +1079,7 @@
     'Use my phone’s own camera app instead': 'Gebruik eerder my foon se eie kameratoep',
     'Swipe or tap ‹ › to see the other photos': 'Swiep of tik ‹ › om die ander foto’s te sien'
   });
+  Object.assign(AF, { '🗑 Delete': '🗑 Skrap' });
   Object.assign(AF, { '📷 Include a photo of each plant': '📷 Sluit ’n foto van elke plant in' });
   Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het', '👋 Show the Welcome steps again': '👋 Wys weer die Welkom-stappe' });
   // ======== v1.7.2: new species and natural hybrids ========
