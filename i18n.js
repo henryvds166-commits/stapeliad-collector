@@ -894,7 +894,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.6': 'Stapeliad-versamelaar v1.7.6',
+    'Stapeliad Collector v1.7.7': 'Stapeliad-versamelaar v1.7.7',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1080,6 +1080,17 @@
     'Swipe or tap ‹ › to see the other photos': 'Swiep of tik ‹ › om die ander foto’s te sien'
   });
   Object.assign(AF, { '🗑 Delete': '🗑 Skrap' });
+  Object.assign(AF, {
+    'Wrong name? Choose the right genus and species below and tap Save. Your photos and history stay with this plant, and it gets a new code to match.': 'Verkeerde naam? Kies die regte genus en spesie hieronder en tik Stoor. Jou foto’s en geskiedenis bly by hierdie plant, en dit kry ’n nuwe kode wat pas.',
+    '✏️ Correct the name': '✏️ Maak die naam reg',
+    '✍️ I’ve written it on the pot': '✍️ Ek het dit op die pot geskryf',
+    'Name corrected': 'Naam reggemaak', 'Was:': 'Was:', 'NEW CODE FOR THE POT': 'NUWE KODE VIR DIE POT',
+    'The old code': 'Die ou kode', 'will still find this plant.': 'kry steeds hierdie plant.',
+    'The code still matches the name, so it stays the same.': 'Die kode pas steeds by die naam, so dit bly dieselfde.',
+    'Your photos and history stay with this plant.': 'Jou foto’s en geskiedenis bly by hierdie plant.',
+    '✍️ Done, I’ve written it on the pot': '✍️ Klaar, ek het dit op die pot geskryf',
+    'Later': 'Later'
+  });
   Object.assign(AF, { '📷 Include a photo of each plant': '📷 Sluit ’n foto van elke plant in' });
   Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het', '👋 Show the Welcome steps again': '👋 Wys weer die Welkom-stappe' });
   // ======== v1.7.2: new species and natural hybrids ========

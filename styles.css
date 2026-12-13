@@ -916,3 +916,19 @@ button,.btn,a.btn{touch-action:manipulation}
 /* delete buttons on photos */
 .photo-del{color:#a3261b!important;border-color:#e3a49c!important;background:#fff5f4!important;font-weight:700;white-space:nowrap}
 .lb-del{background:#fff5f4!important;color:#a3261b!important;border-color:#e3a49c!important;font-weight:700;margin-right:6px}
+
+/* v1.7.7 per-species codes, name correction, collection counter */
+.collection-summary{margin:4px 24px 6px;padding:10px 14px;border-radius:12px;background:#eef6ef;border:1px solid #cfe3d2;color:#183d32;font-size:15px}
+.collection-summary b{font-size:17px}
+.correct-box{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.7rem .9rem;border:1px solid #cfe3d2;border-radius:12px;background:#f4faf5;color:#183d32;font-size:14px;line-height:1.4}
+.correct-box span{flex:1 1 220px}
+.flash-pick{outline:3px solid #f2c94c;outline-offset:4px;border-radius:12px;transition:outline-color .3s}
+.nc-dialog{max-width:420px;width:calc(100% - 32px);border:0;border-radius:18px;padding:22px 20px;text-align:center}
+.nc-dialog h3{margin:0 0 6px;color:#1f6b2e}
+.nc-name{font-size:1.25rem;margin:.2rem 0}
+.nc-was{color:#7b857f;margin:.1rem 0 .8rem}
+.nc-codebox{border:3px dashed #183d32;border-radius:14px;padding:12px 8px;margin:6px 0 10px;background:#fffdf3}
+.nc-codebox span{display:block;font-size:.75rem;letter-spacing:.12em;color:#68766f;font-weight:700}
+.nc-codebox strong{display:block;font-size:2.3rem;letter-spacing:.04em;color:#183d32;font-family:ui-monospace,Menlo,Consolas,monospace}
+.nc-small{font-size:.9rem;color:#4b5a53;margin:.3rem 0}
+.nc-buttons{display:flex;flex-direction:column;gap:8px;margin-top:12px}

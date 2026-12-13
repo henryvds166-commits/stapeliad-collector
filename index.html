@@ -197,6 +197,7 @@
       <button type="button" id="addRecord" class="btn primary">＋ Add plant</button>
     </div>
   </section>
+  <div class="collection-summary hidden" id="collSummary"></div>
   <div class="source-toggle-row">
     <label class="source-toggle" title="Where you bought or got each plant (nursery, friend, plant fair …)"><input type="checkbox" id="showSource" role="switch"> <span>Show where I got each plant</span></label>
   </div>
@@ -434,6 +435,7 @@
             <small id="codeHint"></small>
           </div>
           <div class="btn-row">
+            <button type="button" id="codeWritten" class="smallbtn hidden">✍️ I’ve written it on the pot</button>
             <button type="button" id="printOneLabel" class="smallbtn">🏷 Print label</button>
             <button type="button" id="newCode" class="smallbtn">Issue new code</button>
           </div>
@@ -446,6 +448,10 @@
             <option value="deceased">Lost (the plant died)</option>
           </select>
         </label>
+        <div class="wide correct-box hidden" id="correctBox">
+          <span id="correctText">Wrong name? Choose the right genus and species below and tap Save. Your photos and history stay with this plant, and it gets a new code to match.</span>
+          <button type="button" class="btn secondary" id="correctNameBtn">✏️ Correct the name</button>
+        </div>
         <div class="wide unnamed-box hidden" id="unnamedBox">
           <strong id="unnamedTitle">🤔 Don’t know the name yet?</strong>
           <span id="unnamedText">Just add a photo and save. The plant goes under “Not yet named”, and you can add the genus and species later.</span>
@@ -1087,6 +1093,25 @@
     <span></span>
     <button type="button" id="cancelProductEdit" class="btn secondary hidden">Cancel edit</button>
     <button type="button" id="saveProduct" class="btn primary">＋ Add product</button>
+  </div>
+</dialog>
+
+<dialog id="nameCorrectedDialog" class="nc-dialog">
+  <input type="hidden" id="ncPlantId">
+  <h3>✅ <span id="ncTitle">Name corrected</span></h3>
+  <p class="nc-name"><em id="ncName"></em></p>
+  <p class="nc-was"><span id="ncWasLabel">Was:</span> <s id="ncOldName"></s></p>
+  <div class="nc-codebox">
+    <span id="ncCodeLabel">NEW CODE FOR THE POT</span>
+    <strong id="ncCode"></strong>
+  </div>
+  <p class="nc-small" id="ncOldCodeRow"><span id="ncOldCodeText">The old code</span> <b id="ncOldCode"></b> <span id="ncOldCodeText2">will still find this plant.</span></p>
+  <p class="nc-small hidden" id="ncSameCode">The code still matches the name, so it stays the same.</p>
+  <p class="nc-small" id="ncKeep">Your photos and history stay with this plant.</p>
+  <div class="nc-buttons">
+    <button type="button" class="btn primary" id="ncWritten">✍️ Done, I’ve written it on the pot</button>
+    <button type="button" class="btn secondary" id="ncPrint">🏷 Print label</button>
+    <button type="button" class="btn secondary" id="ncLater">Later</button>
   </div>
 </dialog>
 

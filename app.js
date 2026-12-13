@@ -62,6 +62,7 @@
     db: null,
     waitingSw: null,
     codeSeq: 0,
+    codeMax: {},
     searchMode: 'exact',
     flowerTargetId: null,
     flowerShots: [],
@@ -192,7 +193,7 @@
     let h = hayCache.get(p);
     if (!h) {
       const text = normText([
-        p.plantCode, p.scientificName, p.author, p.acceptedName, p.genus, p.family,
+        p.plantCode, ...(p.oldCodes || []), p.scientificName, p.author, p.acceptedName, p.genus, p.family,
         p.siNumber, p.fieldNumber, p.tagNumber, p.locality, p.gps, p.colourForm, p.notes,
         p.acquiredFrom, p.floweringSeason, p.rootstock, p.permitNumber, p.lossCause
       ].join(' '));
@@ -212,7 +213,7 @@
     p.family = str(p.family) || 'Apocynaceae';
     ['author', 'acceptedName', 'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock',
       'dormancy', 'floweringSeason', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'colourForm', 'notes',
-      'plantCode', 'codeName', 'labelPrintedName', 'labelPrintedCode', 'labelPrintedAt',
+      'plantCode', 'codeName', 'labelPrintedName', 'labelPrintedCode', 'labelPrintedAt', 'labelHow',
       'lossDate', 'lossCause', 'lossNotes', 'permitNumber', 'sourceLegality', 'citesAppendix',
       // legacy v1.1 pollination fields are preserved in JSON backups but no longer shown
       'pollinatedWith', 'podSetDate', 'seedHarvestDate'
@@ -227,6 +228,7 @@
     p.taxonType = ['new-species', 'natural-hybrid', 'garden-hybrid'].includes(p.taxonType) ? p.taxonType : (p.hybrid ? 'garden-hybrid' : '');
     p.forSaleQty = Math.min(999, Math.max(1, parseInt(p.forSaleQty, 10) || 1));
     p.unnamed = parseBool(p.unnamed);
+    p.oldCodes = Array.isArray(p.oldCodes) ? p.oldCodes.map((c) => String(c || '').trim()).filter(Boolean) : [];
     if (p.unnamed) { p.genus = UNNAMED_GENUS; if (!p.scientificName) p.scientificName = 'Unnamed plant'; p.hybrid = false; p.taxonType = ''; }
 
     if (Array.isArray(p.photos)) {
@@ -427,13 +429,56 @@
     return m ? parseInt(m[1], 10) : 0;
   }
 
+  // v1.7.7: each species counts on its own — ANG-ABA-001, ANG-ABA-002, ANG-ARA-001 …
+  // Codes made before v1.7.7 (one number for the whole collection, 4 digits) are left exactly as they are.
+  // A number once given is never given again (not after a name correction, nor after a plant is deleted).
   async function issueCode(p, nameForCode = p.scientificName) {
-    const maxExisting = state.plants.reduce((m, x) => Math.max(m, codeNumber(x.plantCode)), 0);
-    state.codeSeq = Math.max(state.codeSeq, maxExisting) + 1;
-    await saveMeta('codeSeq', state.codeSeq);
-    p.plantCode = `${codePrefix(nameForCode)}-${String(state.codeSeq).padStart(4, '0')}`;
+    const prefix = codePrefix(nameForCode);
+    const re = new RegExp(`^${prefix}-(\\d{3})$`);
+    const taken = new Set();
+    let max = Number(state.codeMax[prefix]) || 0;
+    state.plants.forEach((x) => [x.plantCode, ...(x.oldCodes || [])].forEach((c) => {
+      if (!c) return;
+      taken.add(c);
+      const m = re.exec(c);
+      if (m) max = Math.max(max, Number(m[1]));
+    }));
+    let n = max + 1;
+    let code = `${prefix}-${String(n).padStart(3, '0')}`;
+    while (taken.has(code)) { n += 1; code = `${prefix}-${String(n).padStart(3, '0')}`; }
+    state.codeMax[prefix] = n;
+    await saveMeta('codeMax', state.codeMax);
+    p.plantCode = code;
     p.codeName = nameForCode;
-    return p.plantCode;
+    return code;
+  }
+  function retireCode(p) {
+    if (p.plantCode && !(p.oldCodes || []).includes(p.plantCode)) p.oldCodes = [...(p.oldCodes || []), p.plantCode];
+  }
+
+  // v1.7.7: after a name correction, show the new code big so it can be written on the pot
+  function showCorrected(p, c) {
+    if (!state.advanced || !p.plantCode || !isPot(p)) {
+      showToast(L(`Name corrected to ${p.scientificName}. Your photos and history stay with this plant.`, `Naam reggemaak na ${p.scientificName}. Jou foto’s en geskiedenis bly by hierdie plant.`));
+      return;
+    }
+    $('ncPlantId').value = p.id;
+    $('ncName').textContent = p.scientificName;
+    $('ncOldName').textContent = c.oldName;
+    $('ncCode').textContent = p.plantCode;
+    $('ncOldCodeRow').classList.toggle('hidden', !c.newCode || !c.oldCode);
+    $('ncOldCode').textContent = c.oldCode;
+    $('ncSameCode').classList.toggle('hidden', Boolean(c.newCode));
+    $('nameCorrectedDialog').showModal();
+  }
+  async function markWritten(p) {
+    p.labelPrintedName = p.scientificName;
+    p.labelPrintedCode = p.plantCode;
+    p.labelPrintedAt = todayISO();
+    p.labelHow = 'written';
+    hayCache.delete(p);
+    await dbPut('plants', p);
+    refreshAll();
   }
 
   function labelStatus(p) {
@@ -452,6 +497,8 @@
     if (!q) return null;
     const exact = state.plants.find((p) => p.plantCode && p.plantCode.replace(/\s+/g, '') === q);
     if (exact) return exact;
+    const old = state.plants.find((p) => (p.oldCodes || []).some((c) => c.replace(/\s+/g, '').toUpperCase() === q));
+    if (old) return old;
     const n = codeNumber(q);
     if (n) {
       const byNum = state.plants.filter((p) => codeNumber(p.plantCode) === n);
@@ -602,6 +649,17 @@
     const photos = state.plants.reduce((sum, p) => sum + p.photos.length, 0);
 
     $('collectionCount').textContent = inColl;
+    {
+      const pots = state.plants.filter(isPot);
+      const named = pots.filter((p) => !p.unnamed);
+      const species = new Set(named.map((p) => p.scientificName)).size;
+      const gen = new Set(named.map((p) => p.genus).filter(Boolean)).size;
+      const unnamedN = pots.length - named.length;
+      const el = $('collSummary');
+      el.classList.toggle('hidden', !pots.length);
+      const w = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
+      el.innerHTML = `🌵 ${esc(L('My collection:', 'My versameling:'))} ${w(inColl, L('plant', 'plant'), L('plants', 'plante'))} · ${w(species, L('species', 'spesie'), L('species', 'spesies'))} · ${w(gen, 'genus', 'genera')}${unnamedN ? ` · ${w(unnamedN, L('not yet named', 'nog nie benoem nie'), L('not yet named', 'nog nie benoem nie'))}` : ''}`;
+    }
     $('referenceCount').textContent = refs;
     $('genusCount').textContent = genera;
     $('dueCount').textContent = due;
@@ -719,7 +777,7 @@
       p.lastFlowered ? `<span class="si-tag flower-tag">🌸 ${esc(fmtDate(p.lastFlowered))}</span>` : (p.floweringSeason ? `<span class="si-tag flower-tag">${esc(p.floweringSeason)}</span>` : ''),
       p.status === 'deceased' ? `<span class="si-tag status-deceased">✝ ${esc(p.lossCause || 'Cause not recorded')}</span>` : '',
       dueCount ? `<span class="si-tag status-deceased">⚠ ${dueCount} due</span>` : '',
-      state.advanced && isPot(p) && ls === 'outdated' ? '<span class="si-tag warn-tag">🏷 Reprint label</span>' : '',
+      state.advanced && isPot(p) && ls === 'outdated' ? `<span class="si-tag warn-tag">🏷 ${esc(L('New code for the pot', 'Nuwe kode vir die pot'))}</span>` : '',
       state.advanced && isPot(p) && (ls === 'unprinted' || ls === 'none') ? '<span class="si-tag warn-tag">🏷 Needs label</span>' : '',
       p.sensitiveLocality ? '<span class="si-tag lock-tag">🔒 Place hidden</span>' : '',
       state.advanced && (p.citesAppendix === 'I' || p.citesAppendix === 'II') ? `<span class="si-tag lock-tag">CITES ${esc(p.citesAppendix)}</span>` : ''
@@ -880,11 +938,22 @@
         <details class="genus-group${g === UNNAMED_GENUS ? ' unnamed-group' : ''}" data-genus="${esc(g)}" ${isOpen || g === UNNAMED_GENUS ? 'open' : ''}>
           <summary class="genus-title">
             <span>${esc(showGenus(g))}</span>
-            <span class="fam-count">${items.length} ${items.length === 1 ? 'record' : 'records'}</span>
+            <span class="fam-count">${esc(groupCount(items))}</span>
           </summary>
           ${body}
         </details>`;
     }).join('');
+  }
+
+  function groupCount(items) {
+    const plants = items.filter(isPot).reduce((s, p) => s + (p.quantity || 1), 0);
+    const wish = items.filter((p) => p.status === 'reference').length;
+    const lost = items.filter((p) => p.status === 'deceased').length;
+    const bits = [];
+    if (plants) bits.push(`${plants} ${plants === 1 ? L('plant', 'plant') : L('plants', 'plante')}`);
+    if (wish) bits.push(`${wish} ${L('wishlist', 'wenslys')}`);
+    if (lost) bits.push(`${lost} ${L('lost', 'verloor')}`);
+    return bits.join(' · ') || `${items.length}`;
   }
 
   function groupBody(items) {
@@ -1139,20 +1208,24 @@
       display.textContent = p.plantCode;
       const ls = labelStatus(p);
       const parts = [];
-      if (ls === 'unprinted') parts.push('Label not printed yet.');
-      if (ls === 'ok') parts.push(`Label printed ${fmtDate(p.labelPrintedAt)}.`);
-      if (ls === 'outdated') parts.push('⚠ Name changed since the label was printed — reprint the label.');
+      if (ls === 'unprinted') parts.push(L('Not on the pot yet: write the code on the tag or print a label.', 'Nog nie op die pot nie: skryf die kode op die etiket of druk een.'));
+      if (ls === 'ok') parts.push(p.labelHow === 'written' ? L(`Written on the pot ${fmtDate(p.labelPrintedAt)}.`, `Op die pot geskryf ${fmtDate(p.labelPrintedAt)}.`) : L(`Label printed ${fmtDate(p.labelPrintedAt)}.`, `Etiket gedruk ${fmtDate(p.labelPrintedAt)}.`));
+      if (ls === 'outdated') parts.push(L('⚠ The name or code changed: write the new code on the pot or print a new label.', '⚠ Die naam of kode het verander: skryf die nuwe kode op die pot of druk ’n nuwe etiket.'));
       const typed = $('scientificName').value.trim();
-      if (typed && !p.plantCode.startsWith(codePrefix(typed) + '-')) {
-        parts.push(`Code was issued as ${p.codeName || 'an earlier name'}. Keep it (the number stays valid) or issue a new code that matches the new name.`);
+      if (typed && typed !== p.scientificName && !p.plantCode.startsWith(codePrefix(typed) + '-')) {
+        parts.push(L(`When you save, this plant gets a new code ${codePrefix(typed)}-··· to match the new name.`, `Wanneer jy stoor, kry hierdie plant ’n nuwe kode ${codePrefix(typed)}-··· wat by die nuwe naam pas.`));
       }
+      if ((p.oldCodes || []).length) parts.push(L(`Old code ${p.oldCodes.join(', ')} still finds this plant.`, `Ou kode ${p.oldCodes.join(', ')} kry steeds hierdie plant.`));
       hint.textContent = parts.join(' ');
+      $('codeWritten').classList.toggle('hidden', !(ls === 'unprinted' || ls === 'outdated'));
     } else if (potStatus) {
       const typed = $('scientificName').value.trim();
-      display.textContent = typed ? `${codePrefix(typed)}-····` : '—';
+      display.textContent = typed ? `${codePrefix(typed)}-···` : '—';
+      $('codeWritten').classList.add('hidden');
       hint.textContent = 'A permanent code is assigned when you save.';
     } else {
       display.textContent = '—';
+      $('codeWritten').classList.add('hidden');
       hint.textContent = 'Wishlist entries don\'t get codes. A code is issued when the plant joins your collection.';
     }
   }
@@ -1273,6 +1346,7 @@
     const isEdit = Boolean(plant);
     $('dialogTitle').textContent = isEdit ? (plant.unnamed ? L('Add the name for this plant', 'Voeg die naam vir hierdie plant by') : `Edit: ${plant.scientificName}`) : cloneFrom ? `Another pot of ${showName(cloneFrom)}` : 'Add a plant';
     dialogUnnamed = isEdit && plant.unnamed ? plant.scientificName : '';
+    $('correctBox').classList.toggle('hidden', !(isEdit && !plant.unnamed));
     $('recordId').value = isEdit ? plant.id : '';
     $('status').value = src ? (cloneFrom ? 'collection' : src.status) : 'collection';
     $('scientificName').value = src?.unnamed ? '' : (src?.scientificName || '');
@@ -2420,6 +2494,7 @@
         incomingTreatments = Array.isArray(parsed.treatments) ? parsed.treatments : [];
         incomingProducts = Array.isArray(parsed.products) ? parsed.products : [];
         if (parsed.codeSeq) state.codeSeq = Math.max(state.codeSeq, Number(parsed.codeSeq) || 0);
+        if (parsed.codeMax && typeof parsed.codeMax === 'object') Object.entries(parsed.codeMax).forEach(([k, v]) => { state.codeMax[k] = Math.max(Number(state.codeMax[k]) || 0, Number(v) || 0); });
         if (parsed.ownerName && !state.ownerName) await saveOwner(parsed.ownerName);
         if (Array.isArray(parsed.customNames)) await mergeCustomNames(parsed.customNames);
         const backupCode = (parsed.licence && parsed.licence.code) || (typeof parsed.license === 'string' ? parsed.license : '');
@@ -2439,6 +2514,7 @@
       await saveProducts();
     }
     await saveMeta('codeSeq', state.codeSeq);
+    await saveMeta('codeMax', state.codeMax);
 
     if (added > 0 && !state.plants.some(isPot) && $('statusFilter').value === 'collection') {
       $('statusFilter').value = 'reference';
@@ -2468,6 +2544,7 @@
       ownerName: state.ownerName || '',
       exportedAt: new Date().toISOString(),
       codeSeq: state.codeSeq,
+      codeMax: state.codeMax,
       plants: state.plants.map((p) => ({ ...p, photo: '', photos: p.photos.map(({ thumb, ...ph }) => ph) })),
       treatments: state.treatments,
       products: state.products,
@@ -4045,7 +4122,16 @@
         lastFlowered: ''
       });
 
+      let corrected = null;
+      if (existing && !existing.unnamed && !updated.unnamed && existing.scientificName !== updated.scientificName) {
+        corrected = { oldName: existing.scientificName, oldCode: existing.plantCode || '' };
+        if (updated.plantCode && !updated.plantCode.startsWith(codePrefix(updated.scientificName) + '-')) {
+          retireCode(updated);
+          updated.plantCode = '';
+        }
+      }
       if (isPot(updated) && !updated.plantCode && !updated.unnamed) await issueCode(updated);
+      if (corrected) corrected.newCode = updated.plantCode !== corrected.oldCode ? updated.plantCode : '';
 
       await savePlant(updated);
       if ($('statusFilter').value !== 'all' && $('statusFilter').value !== updated.status) {
@@ -4056,6 +4142,7 @@
       refreshAll();
       if (updated.unnamed && !(existing && existing.unnamed)) showToast(L('Saved. Find it under “Not yet named” and tap ✏️ Add the name when you know it.', 'Gestoor. Kry dit onder “Nog nie benoem nie” en tik ✏️ Voeg die naam by wanneer jy dit weet.'));
       else if (existing && existing.unnamed && !updated.unnamed) showToast(L(`Named: ${updated.scientificName}. It has moved to ${updated.genus}.`, `Benoem: ${updated.scientificName}. Dit is nou onder ${updated.genus}.`));
+      else if (corrected) showCorrected(updated, corrected);
       else if (!existing) showToast(state.advanced && updated.plantCode ? `Saved ${updated.scientificName} with plant code ${updated.plantCode}.` : `Saved ${updated.scientificName} to your collection.`);
     });
 
@@ -4091,16 +4178,39 @@
       const id = $('recordId').value;
       if (id) openLabelDialog(id);
     });
+    $('ncWritten').addEventListener('click', async () => {
+      const p = state.plants.find((x) => x.id === $('ncPlantId').value);
+      $('nameCorrectedDialog').close();
+      if (p) { await markWritten(p); showToast(L(`Noted: ${p.plantCode} is on the pot.`, `Aangeteken: ${p.plantCode} is op die pot.`)); }
+    });
+    $('ncPrint').addEventListener('click', () => { const id = $('ncPlantId').value; $('nameCorrectedDialog').close(); if (id) openLabelDialog(id); });
+    $('ncLater').addEventListener('click', () => $('nameCorrectedDialog').close());
+    $('codeWritten').addEventListener('click', async () => {
+      const p = state.plants.find((x) => x.id === $('recordId').value);
+      if (!p || !p.plantCode) return;
+      await markWritten(p);
+      updateCodeBox();
+      showToast(L(`Noted: ${p.plantCode} is on the pot.`, `Aangeteken: ${p.plantCode} is op die pot.`));
+    });
+    $('correctNameBtn').addEventListener('click', () => {
+      const pick = $('genusPick');
+      pick.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      pick.closest('.picker')?.classList.add('flash-pick');
+      setTimeout(() => pick.closest('.picker')?.classList.remove('flash-pick'), 2200);
+      setTimeout(() => pick.focus(), 400);
+    });
+
     $('newCode').addEventListener('click', async () => {
       const p = state.plants.find((x) => x.id === $('recordId').value);
       if (!p) return;
-      const before = { plantCode: p.plantCode, codeName: p.codeName };
+      const before = { plantCode: p.plantCode, codeName: p.codeName, oldCodes: [...(p.oldCodes || [])] };
+      retireCode(p);
       await issueCode(p, $('scientificName').value.trim() || p.scientificName);
       hayCache.delete(p);
       await dbPut('plants', p);
       updateCodeBox();
       refreshAll();
-      showToast(`New code ${p.plantCode} issued. Old code ${before.plantCode} is retired — print a new label.`, async () => {
+      showToast(L(`New code ${p.plantCode}. Write it on the pot or print a label. The old code ${before.plantCode} still finds this plant.`, `Nuwe kode ${p.plantCode}. Skryf dit op die pot of druk ’n etiket. Die ou kode ${before.plantCode} kry steeds hierdie plant.`), async () => {
         Object.assign(p, before);
         hayCache.delete(p);
         await dbPut('plants', p);
@@ -5287,6 +5397,8 @@
     state.treatments = data.treatments.map(normalizeTreatment);
     state.products = data.products.map(normalizeProduct);
     state.codeSeq = data.codeSeq || 0;
+    state.codeMax = {};
+    await saveMeta('codeMax', {});
     await dbReplaceAll('plants', state.plants);
     await dbReplaceAll('treatments', state.treatments);
     await saveMeta('products', state.products);
@@ -5400,7 +5512,7 @@
       state.memoryOnly = true;
     }
 
-    const [plants, treatments, savedView, heroCollapsed, guideOpen, products, codeSeq, migrateDismissed, ownerName, advanced, welcomeDone, customNames, showSource] = await Promise.all([
+    const [plants, treatments, savedView, heroCollapsed, guideOpen, products, codeSeq, migrateDismissed, ownerName, advanced, welcomeDone, customNames, showSource, codeMax] = await Promise.all([
       dbGetAll('plants'),
       dbGetAll('treatments'),
       loadMeta('view', 'cards'),
@@ -5413,7 +5525,8 @@
       loadMeta('advanced', false),
       loadMeta('welcomeDone', false),
       loadMeta('customNames', []),
-      loadMeta('showSource', true)
+      loadMeta('showSource', true),
+      loadMeta('codeMax', {})
     ]);
     state.customNames = normalizeCustomNames(customNames);
     state.showSource = showSource !== false;
@@ -5424,6 +5537,7 @@
     // v1.3: only the collector's own products. Starter entries from v1.2 (ids starting "p-") are dropped.
     state.products = (Array.isArray(products) ? products : []).filter((p) => !String(p.id || '').startsWith('p-')).map(normalizeProduct);
     state.codeSeq = Number(codeSeq) || 0;
+    state.codeMax = codeMax && typeof codeMax === 'object' ? codeMax : {};
     state.ownerName = String(ownerName || '');
     state.advanced = Boolean(advanced);
     state.welcomeDone = Boolean(welcomeDone);
