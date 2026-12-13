@@ -204,6 +204,28 @@
   }
 
   // ---------- normalisation ----------
+  const repairedNames = new WeakSet();
+  // A plant code such as ECH-MON-0004 (or "ech - mon-0004") written where the species should be.
+  function codeInName(name) {
+    const s = String(name || '').trim();
+    if (!s) return '';
+    const test = (t) => { const c = String(t).replace(/\s+/g, '').toUpperCase(); return /^[A-Z]{3}-[A-Z]{3}-\d{3,4}$/.test(c) ? c : ''; };
+    return test(s) || test(s.split(/\s+/).slice(1).join(''));
+  }
+  function nameFromCode(code, genusHint, p) {
+    const prefix = code.slice(0, 7);
+    for (const c of [p.codeName, p.labelPrintedName, p.acceptedName]) {
+      const n = String(c || '').trim();
+      if (n && !codeInName(n) && n.split(/\s+/).length >= 2 && codePrefix(n) === prefix) return n;
+    }
+    const all = [...new Set([...Object.values(checklist()).flat(), ...(state.customNames || []).map((c) => c.name)])];
+    const hits = all.filter((n) => codePrefix(n) === prefix);
+    if (hits.length === 1) return hits[0];
+    const g = String(genusHint || '').trim();
+    const inGenus = g && !codeInName(g) ? hits.filter((n) => n.startsWith(g + ' ')) : [];
+    return inGenus.length === 1 ? inGenus[0] : '';
+  }
+
   function normalizePlant(raw) {
     const p = { ...raw };
     const str = (v) => String(v ?? '').trim();
@@ -229,6 +251,18 @@
     p.forSaleQty = Math.min(999, Math.max(1, parseInt(p.forSaleQty, 10) || 1));
     p.unnamed = parseBool(p.unnamed);
     p.oldCodes = Array.isArray(p.oldCodes) ? p.oldCodes.map((c) => String(c || '').trim()).filter(Boolean) : [];
+    // v1.7.7 fix: some older imports put the plant code where the species name belongs
+    // (e.g. "Echidnopsis ech-mon-0004" instead of "Echidnopsis montana"). Put the real name back.
+    const codeHere = !p.unnamed && codeInName(p.scientificName);
+    if (codeHere) {
+      const real = nameFromCode(codeHere, p.genus, p);
+      if (!p.plantCode) p.plantCode = codeHere;
+      else if (p.plantCode.replace(/\s+/g, '') !== codeHere && !p.oldCodes.includes(codeHere)) p.oldCodes.push(codeHere);
+      if (real) { p.scientificName = real; p.genus = deriveGenus(real); if (!p.codeName || codeInName(p.codeName)) p.codeName = real; }
+      else { p.unnamed = true; p.scientificName = 'Unnamed plant'; }
+      repairedNames.add(p);
+    }
+    if (codeInName(p.genus)) p.genus = deriveGenus(p.scientificName);
     if (p.unnamed) { p.genus = UNNAMED_GENUS; if (!p.scientificName) p.scientificName = 'Unnamed plant'; p.hybrid = false; p.taxonType = ''; }
 
     if (Array.isArray(p.photos)) {
@@ -622,7 +656,7 @@
   function populateDropdowns() {
     const genera = [...new Set(state.plants.map((p) => p.genus).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const families = [...new Set(state.plants.map((p) => p.family).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const names = [...new Set(state.plants.flatMap((p) => [p.scientificName, p.acceptedName]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const names = [...new Set(state.plants.filter((p) => !p.unnamed).flatMap((p) => [p.scientificName, p.acceptedName]).filter((n) => n && !codeInName(n)))].sort((a, b) => a.localeCompare(b));
 
     const gf = $('genusFilter');
     const prevG = gf.value;
@@ -1053,14 +1087,14 @@
   function pickerGenera() {
     const set = new Set(Object.keys(checklist()));
     state.customNames.forEach((c) => set.add(c.genus));
-    state.plants.forEach((p) => { if (p.genus && p.genus !== 'Unspecified') set.add(p.genus); });
+    state.plants.forEach((p) => { if (p.genus && p.genus !== 'Unspecified' && p.genus !== UNNAMED_GENUS && !codeInName(p.genus)) set.add(p.genus); });
     return [...set].sort((a, b) => a.localeCompare(b));
   }
 
   function speciesFor(genus) {
     const set = new Set(checklist()[genus] || []);
     state.customNames.forEach((c) => { if (c.genus === genus) set.add(c.name); });
-    state.plants.forEach((p) => { if (p.genus === genus && p.scientificName) set.add(p.scientificName); });
+    state.plants.forEach((p) => { if (p.genus === genus && p.scientificName && !p.unnamed && !codeInName(p.scientificName)) set.add(p.scientificName); });
     return [...set].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   }
 
@@ -5533,6 +5567,16 @@
     $('showSource').checked = state.showSource;
 
     state.plants = plants.map(normalizePlant);
+    {
+      const fixed = state.plants.filter((p) => repairedNames.has(p));
+      if (fixed.length) {
+        await dbPutMany('plants', fixed);
+        const named = fixed.filter((p) => !p.unnamed).length;
+        setTimeout(() => showNotice(L(
+          `Fixed ${fixed.length} plant name${fixed.length === 1 ? '' : 's'} that showed a code instead of the species.${fixed.length - named ? ` ${fixed.length - named} could not be worked out and are under “Not yet named”.` : ''}`,
+          `${fixed.length} plantnaam${fixed.length === 1 ? '' : 'e'} wat ’n kode in plaas van die spesie gewys het, is reggemaak.${fixed.length - named ? ` ${fixed.length - named} kon nie uitgewerk word nie en is onder “Nog nie benoem nie”.` : ''}`)), 1500);
+      }
+    }
     state.treatments = treatments.map(normalizeTreatment);
     // v1.3: only the collector's own products. Starter entries from v1.2 (ids starting "p-") are dropped.
     state.products = (Array.isArray(products) ? products : []).filter((p) => !String(p.id || '').startsWith('p-')).map(normalizeProduct);

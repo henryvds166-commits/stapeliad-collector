@@ -4,6 +4,7 @@
 - Plant codes now count per species: ANG-ABA-001, ANG-ABA-002, ANG-ARA-001. Plants that already have a code keep it exactly as it is.
 - ✏️ Correct the name: choose the right genus and species and save. The plant gets a new code that matches, shown big so you can write it on the pot. The old code still finds the plant. Photos and history stay.
 - "✍️ I've written it on the pot" for collectors who write codes by hand instead of printing labels.
+- Fix: plants whose species name had been replaced by a code (e.g. "ech-mon-0004" instead of "montana", from older imports) get their real name back, and codes never appear in the species lists.
 - Collection counter at the top: "🌵 My collection: 21 plants · 15 species · 6 genera", and plant counts on each genus heading.
 
 # Stapeliad Collector — Version 1.7.6
