@@ -932,3 +932,27 @@ button,.btn,a.btn{touch-action:manipulation}
 .nc-codebox strong{display:block;font-size:2.3rem;letter-spacing:.04em;color:#183d32;font-family:ui-monospace,Menlo,Consolas,monospace}
 .nc-small{font-size:.9rem;color:#4b5a53;margin:.3rem 0}
 .nc-buttons{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+
+/* v1.7.8 automatic backups */
+.autobackup{display:flex;flex-direction:column;gap:.5rem;margin:.6rem 0 .9rem;padding:.8rem .9rem;border:1px solid #cfe3d2;border-radius:12px;background:#f4faf5;color:#183d32}
+.autobackup #autoBackupState{font-size:.92rem;line-height:1.4}
+.autobackup #autoBackupState.ok{color:#1f6b2e;font-weight:600}
+.autobackup #autoBackupState.warn{color:#8a5a00;font-weight:600}
+.ab-every{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.92rem}
+.ab-every select{padding:.3rem .5rem;border-radius:8px}
+.persist-state{font-size:.82rem;color:#4b5a53}
+.restore-first{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;margin:10px 24px;padding:14px 16px;border-radius:14px;background:#fff8e1;border:2px solid #e2c25a;color:#4a3b00}
+.restore-first div{display:flex;flex-direction:column;gap:.25rem;flex:1 1 240px}
+.restore-first strong{font-size:1.1rem}
+.ab-bar{background:#e8f4ff;border-color:#9cc6ef}
+
+/* v1.7.8 "please use Chrome" screen on Android */
+.browser-screen{position:fixed;inset:0;z-index:9998;background:rgba(14,27,21,.92);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.browser-screen[hidden]{display:none}
+.bs-card{background:#fff;color:#183d32;border-radius:18px;max-width:420px;width:100%;padding:22px 20px;text-align:center;display:flex;flex-direction:column;gap:10px}
+.bs-icon{font-size:44px}
+.bs-card h2{margin:0;font-size:1.35rem}
+.bs-card p{margin:0;font-size:.98rem;line-height:1.45}
+.bs-go{display:block;text-decoration:none;font-size:1.05rem;padding:14px}
+.bs-has{background:#fff8e1;border:1px solid #e2c25a;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.linkbtn{background:none;border:0;color:#68766f;text-decoration:underline;font-size:.9rem;padding:6px;cursor:pointer}

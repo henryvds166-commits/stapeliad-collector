@@ -1,3 +1,11 @@
+# Stapeliad Collector — Version 1.7.8
+
+## What's new in v1.7.8
+- 📁 Automatic daily backup (Chrome on Android, and Chrome/Edge on PC): choose a folder once (e.g. Documents); the app makes a "Stapeliad backups" folder and saves a backup there every day, keeping the last 7. The folder stays even if the app is removed or its data is cleared.
+- ♻️ "Had the app before? Restore my plants" on a fresh install, and "Restore from my backup folder": finds the newest backup by itself and brings back plants, photos and the licence.
+- Backup reminder can be set to every day (new default), every week, every 2 weeks or never. iPhone and Samsung Internet use the one-tap reminder.
+- The app asks the phone to protect its data from automatic clean-ups, and keeps a second copy of the licence.
+
 # Stapeliad Collector — Version 1.7.7
 
 ## What's new in v1.7.7

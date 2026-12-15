@@ -370,7 +370,10 @@
     });
   }
 
+  let lastChangeAt = 0;
+  const markChanged = (storeName) => { if (storeName !== 'meta') lastChangeAt = Date.now(); };
   function dbPut(storeName, item) {
+    markChanged(storeName);
     if (!state.db) { memDB[storeName].set(memKey(storeName, item), JSON.parse(JSON.stringify(item))); return Promise.resolve(); }
     return new Promise((resolve, reject) => {
       const tx = state.db.transaction(storeName, 'readwrite');
@@ -381,6 +384,7 @@
   }
 
   function dbPutMany(storeName, items) {
+    markChanged(storeName);
     if (!state.db) { items.forEach((it) => memDB[storeName].set(memKey(storeName, it), JSON.parse(JSON.stringify(it)))); return Promise.resolve(); }
     return new Promise((resolve, reject) => {
       const tx = state.db.transaction(storeName, 'readwrite');
@@ -392,6 +396,7 @@
   }
 
   function dbDelete(storeName, key) {
+    markChanged(storeName);
     if (!state.db) { memDB[storeName].delete(key); return Promise.resolve(); }
     return new Promise((resolve, reject) => {
       const tx = state.db.transaction(storeName, 'readwrite');
@@ -683,6 +688,7 @@
     const photos = state.plants.reduce((sum, p) => sum + p.photos.length, 0);
 
     $('collectionCount').textContent = inColl;
+    if ($('restoreFirst')) $('restoreFirst').classList.toggle('hidden', CFG.demo || state.plants.some((p) => !String(p.id).startsWith('demo-')));
     {
       const pots = state.plants.filter(isPot);
       const named = pots.filter((p) => !p.unnamed);
@@ -2761,6 +2767,49 @@
 
   // ---------- install screen: a link ending in ?install=1 opens on one big Install button ----------
   const INSTALL_LINK = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?install=1`;
+  // v1.7.8: on Android the app should run in Chrome (or Edge). Other browsers keep a separate copy of the data,
+  // which made collectors think their plants were lost. A web page can't refuse to open, so it shows this screen instead.
+  function otherAndroidBrowser() {
+    const ua = navigator.userAgent || '';
+    if (!/Android/i.test(ua)) return '';
+    if (/SamsungBrowser/i.test(ua)) return 'Samsung Internet';
+    if (/Firefox|FxiOS/i.test(ua)) return 'Firefox';
+    if (/\bOPR\/|Opera/i.test(ua)) return 'Opera';
+    if (/MiuiBrowser|XiaoMi/i.test(ua)) return 'Mi Browser';
+    if (/HuaweiBrowser|HeyTapBrowser|VivoBrowser|UCBrowser|YaBrowser|DuckDuckGo/i.test(ua)) return ua.match(/(HuaweiBrowser|HeyTapBrowser|VivoBrowser|UCBrowser|YaBrowser|DuckDuckGo)/i)[1];
+    if (/EdgA\//i.test(ua) || /Chrome\//i.test(ua)) return '';
+    return L('another browser', '’n ander blaaier');
+  }
+  function browserIntent(pkg, keepInstall) {
+    const u = new URL(location.href);
+    u.hash = '';
+    ['shared', 'inapp'].forEach((k) => u.searchParams.delete(k));
+    if (keepInstall) u.searchParams.set('install', '1');
+    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(`https://play.google.com/store/apps/details?id=${pkg}`)};end`;
+  }
+  function checkBrowser() {
+    const name = otherAndroidBrowser();
+    const scr = $('browserScreen');
+    if (!name || !scr) return;
+    try { if (sessionStorage.getItem('stapeliad-stay-browser') === '1') return; } catch (_) { /* ignore */ }
+    const own = state.plants.filter((p) => !String(p.id).startsWith('demo-')).length;
+    $('bsWhy').innerHTML = L(
+      `You opened Stapeliad Collector in <strong>${esc(name)}</strong>. Each browser keeps its own separate copy of the app, so plants saved here don’t show in Chrome, and automatic backups only work in Chrome or Edge.`,
+      `Jy het Stapeliad-versamelaar in <strong>${esc(name)}</strong> oopgemaak. Elke blaaier hou sy eie aparte kopie van die app, so plante wat hier gestoor is, wys nie in Chrome nie, en outomatiese rugsteun werk net in Chrome of Edge.`);
+    $('bsChrome').href = browserIntent('com.android.chrome', !own);
+    $('bsEdge').href = browserIntent('com.microsoft.emmx', !own);
+    $('bsHas').classList.toggle('hidden', !own);
+    $('bsHasText').textContent = L(
+      `⚠ This browser already has ${own} plant record${own === 1 ? '' : 's'}. Move them to Chrome first, otherwise Chrome will start empty.`,
+      `⚠ Hierdie blaaier het reeds ${own} plantrekord${own === 1 ? '' : 's'}. Skuif hulle eers na Chrome, anders begin Chrome leeg.`);
+    scr.hidden = false;
+    document.body.classList.add('install-screen-open');
+  }
+  function closeBrowserScreen() {
+    $('browserScreen').hidden = true;
+    if ($('installScreen').hidden) document.body.classList.remove('install-screen-open');
+  }
+
   function installKind() {
     const ua = navigator.userAgent || '';
     const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -4454,6 +4503,28 @@
 
 
     $('backupNow').addEventListener('click', exportJSON);
+    $('bsStay').addEventListener('click', () => { try { sessionStorage.setItem('stapeliad-stay-browser', '1'); } catch (_) { /* ignore */ } closeBrowserScreen(); });
+    $('bsMove').addEventListener('click', () => { closeBrowserScreen(); try { sessionStorage.setItem('stapeliad-stay-browser', '1'); } catch (_) { /* ignore */ } openMove('send'); });
+    $('autoBackupSetup').addEventListener('click', abSetup);
+    $('autoBackupNow').addEventListener('click', async () => {
+      if (await abWrite(state.backupDir, true)) showToast(L('✅ Backup saved in your backup folder.', '✅ Rugsteun in jou rugsteunvouer gestoor.'));
+    });
+    $('abBarBtn').addEventListener('click', async () => {
+      if (await abWrite(state.backupDir, true)) showToast(L('✅ Today’s backup is saved.', '✅ Vandag se rugsteun is gestoor.'));
+    });
+    $('autoBackupOff').addEventListener('click', async () => {
+      if (!window.confirm(L('Stop the automatic daily backups? The backups already in the folder stay there.', 'Stop die outomatiese daaglikse rugsteun? Die rugsteun wat reeds in die vouer is, bly daar.'))) return;
+      state.backupDir = null;
+      await saveMeta('backupDir', null);
+      renderAutoBackup();
+    });
+    $('restoreFolder').addEventListener('click', restoreFromFolder);
+    $('restoreFirstBtn').addEventListener('click', restoreFromFolder);
+    $('backupEvery').addEventListener('change', async () => { await saveMeta('backupEvery', Number($('backupEvery').value)); await saveMeta('backupSnoozedAt', 0); });
+    // save again when the collector leaves the app, if something changed since the last backup today
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && state.backupDir && lastChangeAt > abSavedAt && !state.abNeedsTap) abWrite(state.backupDir, false);
+    });
     $('backupLater').addEventListener('click', async () => {
       $('backupBanner').classList.add('hidden');
       await saveMeta('backupSnoozedAt', Date.now());
@@ -5225,6 +5296,8 @@
   async function applyLicence(lic) {
     state.license = { name: lic.name, code: lic.code, at: new Date().toISOString() };
     await saveMeta('license', state.license);
+    try { localStorage.setItem(LIC_COPY_KEY, lic.code); } catch (_) { /* ignore */ }
+    askToKeepData();
     if (!state.ownerName && lic.name) await saveOwner(lic.name);
     refreshAll();
   }
@@ -5482,16 +5555,181 @@
   async function checkBackupReminder() {
     if (CFG.demo) return;
     if (!state.plants.some((p) => isPot(p) && !String(p.id).startsWith('demo-'))) return;
+    if (state.backupDir && (await loadMeta('autoBackupDay', '')) === todayISO()) return;   // the folder already has today's backup
+    const every = Number(await loadMeta('backupEvery', 1));
+    if (!every) return;
     const lastBackup = await loadMeta('lastBackupAt', 0);
     const snoozed = await loadMeta('backupSnoozedAt', 0);
-    const ms = (CFG.backupReminderDays || 14) * 86400000;
     const now = Date.now();
-    if ((!lastBackup || now - lastBackup > ms) && (!snoozed || now - snoozed > 3 * 86400000)) {
+    const lastDay = lastBackup ? localISO(new Date(lastBackup)) : '';
+    const due = !lastBackup || (every === 1 ? lastDay !== todayISO() : now - lastBackup > every * 86400000);
+    if (due && (!snoozed || now - snoozed > Math.min(3, every) * 20 * 3600000)) {
       $('backupText').textContent = lastBackup
-        ? `It has been over ${CFG.backupReminderDays || 14} days since your last backup.`
-        : 'You haven’t made a backup of your plants yet. Tap Back up now to keep a copy safe.';
+        ? L(every === 1 ? '💾 Save today’s backup, so your plants are safe if the phone is cleaned or the app is removed.' : `💾 It has been over ${every} days since your last backup.`,
+          every === 1 ? '💾 Stoor vandag se rugsteun, sodat jou plante veilig is as die foon skoongemaak of die app verwyder word.' : `💾 Dit is meer as ${every} dae sedert jou laaste rugsteun.`)
+        : L('💾 You haven’t made a backup of your plants yet. Tap Back up now to keep a copy safe.', '💾 Jy het nog nie ’n rugsteun van jou plante gemaak nie. Tik Rugsteun nou om ’n kopie veilig te hou.');
       $('backupBanner').classList.remove('hidden');
     }
+  }
+
+  // ---------- v1.7.8: automatic daily backup into a folder (Chrome on Android and PC) ----------
+  const LIC_COPY_KEY = 'stapeliad-licence-copy';
+  const AB_SUB = 'Stapeliad backups';
+  const AB_FILE = /^stapeliad-(collector-)?backup-\d{4}-\d{2}-\d{2}\.(json|txt)$/;
+  const folderSupported = () => typeof window.showDirectoryPicker === 'function' && window.isSecureContext !== false;
+  let abBusy = false;
+  let abSavedAt = 0;
+
+  async function askToKeepData() {
+    try {
+      if (!navigator.storage || !navigator.storage.persist) { state.persisted = null; return; }
+      state.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    } catch (_) { state.persisted = null; }
+    renderAutoBackup();
+  }
+
+  async function abPermission(h, ask) {
+    try {
+      const q = await h.queryPermission({ mode: 'readwrite' });
+      if (q === 'granted') return true;
+      if (!ask) return false;
+      return (await h.requestPermission({ mode: 'readwrite' })) === 'granted';
+    } catch (_) { return false; }
+  }
+  async function abWrite(h, ask) {
+    if (!h || abBusy) return false;
+    if (!(await abPermission(h, ask))) { state.abNeedsTap = true; renderAutoBackup(); return false; }
+    abBusy = true;
+    try {
+      const fh = await h.getFileHandle(`stapeliad-backup-${todayISO()}.json`, { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(backupPayload()));
+      await w.close();
+      abSavedAt = Date.now();
+      state.abNeedsTap = false;
+      state.abError = '';
+      await saveMeta('autoBackupDay', todayISO());
+      await saveMeta('autoBackupAt', abSavedAt);
+      await backupDone();
+      abPrune(h);
+      return true;
+    } catch (err) {
+      state.abError = (err && (err.message || err.name)) || 'unknown';
+      return false;
+    } finally {
+      abBusy = false;
+      renderAutoBackup();
+    }
+  }
+  async function abPrune(h) {
+    try {
+      const names = [];
+      for await (const [n, e] of h.entries()) if (e.kind === 'file' && /^stapeliad-backup-\d{4}-\d{2}-\d{2}\.json$/.test(n)) names.push(n);
+      names.sort().reverse().slice(7).forEach((n) => { h.removeEntry(n).catch(() => {}); });
+    } catch (_) { /* keeping extra old files is fine */ }
+  }
+  async function abSetup() {
+    if (!folderSupported()) return;
+    let dir;
+    try { dir = await window.showDirectoryPicker({ id: 'stapeliad-backups', mode: 'readwrite', startIn: 'documents' }); }
+    catch (err) {
+      if (err && err.name === 'AbortError') return;
+      showNotice(L(`This phone did not allow a backup folder (${err.message || err.name}). Use 💾 Back up now instead: the app will remind you each day.`, `Hierdie foon het nie ’n rugsteunvouer toegelaat nie (${err.message || err.name}). Gebruik eerder 💾 Rugsteun nou: die app sal jou elke dag herinner.`), true);
+      return;
+    }
+    let target = dir;
+    if (dir.name !== AB_SUB) { try { target = await dir.getDirectoryHandle(AB_SUB, { create: true }); } catch (_) { target = dir; } }
+    state.backupDir = target;
+    const ok = await abWrite(target, true);
+    if (ok) {
+      try { await saveMeta('backupDir', target); } catch (_) { /* this browser can't remember folders */ }
+      showNotice(L(`✅ Automatic backups are on. Each day a backup is saved in “${target === dir ? dir.name : `${dir.name} › ${AB_SUB}`}”. The last 7 days are kept.`, `✅ Outomatiese rugsteun is aan. Elke dag word ’n rugsteun in “${target === dir ? dir.name : `${dir.name} › ${AB_SUB}`}” gestoor. Die laaste 7 dae word gehou.`));
+    } else {
+      state.backupDir = null;
+      showNotice(L(`The backup could not be saved in that folder (${state.abError || 'no permission'}). Try another folder, or use 💾 Back up now.`, `Die rugsteun kon nie in daardie vouer gestoor word nie (${state.abError || 'geen toestemming'}). Probeer ’n ander vouer, of gebruik 💾 Rugsteun nou.`), true);
+    }
+    renderAutoBackup();
+  }
+  async function abDaily() {
+    if (CFG.demo || !state.backupDir) return;
+    if (!state.plants.some((p) => !String(p.id).startsWith('demo-'))) return;
+    if ((await loadMeta('autoBackupDay', '')) === todayISO()) return;
+    const ok = await abWrite(state.backupDir, false);
+    if (!ok && !state.abNeedsTap) { $('backupBanner').classList.remove('hidden'); $('backupText').textContent = L(`💾 Today’s automatic backup could not be saved (${state.abError}). Tap Back up now.`, `💾 Vandag se outomatiese rugsteun kon nie gestoor word nie (${state.abError}). Tik Rugsteun nou.`); }
+  }
+  // Find the newest backup in a folder the collector picks (it may be Documents or the “Stapeliad backups” folder itself).
+  async function newestBackupIn(dir) {
+    const found = [];
+    const look = async (h, depth) => {
+      for await (const [n, e] of h.entries()) {
+        if (e.kind === 'file' && AB_FILE.test(n)) found.push({ n, e });
+        else if (e.kind === 'directory' && depth === 0 && n === AB_SUB) await look(e, 1);
+      }
+    };
+    await look(dir, 0);
+    if (!found.length) return null;
+    const day = (n) => n.match(/\d{4}-\d{2}-\d{2}/)[0];
+    found.sort((a, b) => day(b.n).localeCompare(day(a.n)) || b.n.localeCompare(a.n));
+    return found[0].e.getFile();
+  }
+  async function restoreFromFolder() {
+    if (!folderSupported()) { const f = await pickBackupFile(); if (f) { const r = await restoreFromFile(f); if (r) openMove('done', r); } return; }
+    let dir;
+    try { dir = await window.showDirectoryPicker({ id: 'stapeliad-backups', mode: 'readwrite', startIn: 'documents' }); }
+    catch (err) {
+      if (err && err.name === 'AbortError') return;
+      const f = await pickBackupFile(); if (f) { const r = await restoreFromFile(f); if (r) openMove('done', r); } return;
+    }
+    let file = null;
+    try { file = await newestBackupIn(dir); } catch (_) { file = null; }
+    if (!file) {
+      showNotice(L(`No Stapeliad backup was found in “${dir.name}”. Choose the “${AB_SUB}” folder (usually in Documents), or tap ↺ Restore from a backup to pick the file yourself.`, `Geen Stapeliad-rugsteun is in “${dir.name}” gevind nie. Kies die “${AB_SUB}”-vouer (gewoonlik in Documents), of tik ↺ Herstel van ’n rugsteun om self die lêer te kies.`), true);
+      return;
+    }
+    const res = await restoreFromFile(file);
+    if (!res) return;
+    // keep using the same folder for the daily backups
+    let target = dir;
+    if (dir.name !== AB_SUB) { try { target = await dir.getDirectoryHandle(AB_SUB, { create: false }); } catch (_) { target = dir; } }
+    state.backupDir = target;
+    try { await saveMeta('backupDir', target); } catch (_) { /* ignore */ }
+    askToKeepData();
+    renderAutoBackup();
+    openMove('done', res);
+  }
+  function renderAutoBackup() {
+    const box = $('autoBackupBox');
+    if (!box) return;
+    const sup = folderSupported();
+    const on = Boolean(state.backupDir);
+    $('autoBackupSetup').classList.toggle('hidden', !sup || on);
+    $('autoBackupNow').classList.toggle('hidden', !on);
+    $('autoBackupOff').classList.toggle('hidden', !on);
+    $('restoreFolder').classList.toggle('hidden', !sup);
+    const st = $('autoBackupState');
+    st.classList.remove('ok', 'warn');
+    if (!sup) {
+      st.textContent = L('This phone or browser can’t save backups to a folder by itself (for example iPhone or Samsung Internet). The app reminds you to tap 💾 Back up now.', 'Hierdie foon of blaaier kan nie self rugsteun in ’n vouer stoor nie (byvoorbeeld iPhone of Samsung Internet). Die app herinner jou om 💾 Rugsteun nou te tik.');
+    } else if (!on) {
+      st.textContent = L('Choose a folder once (for example Documents). The app makes its own “Stapeliad backups” folder there and saves a backup every day. That folder stays even if the app is removed.', 'Kies een keer ’n vouer (byvoorbeeld Documents). Die app maak self ’n “Stapeliad backups”-vouer daar en stoor elke dag ’n rugsteun. Daardie vouer bly selfs as die app verwyder word.');
+    } else if (state.abNeedsTap) {
+      st.textContent = L('📁 The phone wants your OK before saving today’s backup. Tap “Save a backup now”.', '📁 Die foon wil jou toestemming hê voordat vandag se rugsteun gestoor word. Tik “Stoor nou ’n rugsteun”.');
+      st.classList.add('warn');
+    } else if (state.abError) {
+      st.textContent = L(`⚠ The last automatic backup failed (${state.abError}). Tap “Save a backup now” or use 💾 Back up now.`, `⚠ Die laaste outomatiese rugsteun het misluk (${state.abError}). Tik “Stoor nou ’n rugsteun” of gebruik 💾 Rugsteun nou.`);
+      st.classList.add('warn');
+    } else {
+      st.textContent = L(`✅ On: a backup is saved each day in the folder “${state.backupDir.name}”. The last 7 days are kept.`, `✅ Aan: elke dag word ’n rugsteun in die vouer “${state.backupDir.name}” gestoor. Die laaste 7 dae word gehou.`);
+      st.classList.add('ok');
+    }
+    $('abBar').classList.toggle('hidden', !(on && state.abNeedsTap));
+    const pr = $('persistState');
+    pr.classList.toggle('hidden', state.persisted == null);
+    pr.textContent = state.persisted
+      ? L('🛡 This phone has agreed to keep the app’s data safe from automatic clean-ups.', '🛡 Hierdie foon het ingestem om die app se data teen outomatiese skoonmaak te beskerm.')
+      : L('⚠ This phone has not agreed to protect the app’s data yet. Installing the app (Add to Home screen) and making backups helps.', '⚠ Hierdie foon het nog nie ingestem om die app se data te beskerm nie. Om die app te installeer (Voeg by tuisskerm) en rugsteun te maak help.');
+    const rf = $('restoreFirst');
+    if (rf) rf.classList.toggle('hidden', CFG.demo || state.plants.some((p) => !String(p.id).startsWith('demo-')));
   }
 
   async function registerSW() {
@@ -5609,10 +5847,17 @@
     ['closeTerms', 'closeTerms2'].forEach((id) => $(id).addEventListener('click', () => $('termsDialog').close()));
     if (CFG.demoCopy) {
       const saved = await loadMeta('license', null);
-      const savedCode = typeof saved === 'string' ? saved : saved && saved.code;
+      let savedCode = typeof saved === 'string' ? saved : saved && saved.code;
+      // v1.7.8: second copy of the licence, in case only the app's database was cleared
+      let fromCopy = false;
+      if (!savedCode) { try { savedCode = localStorage.getItem(LIC_COPY_KEY) || ''; fromCopy = Boolean(savedCode); } catch (_) { /* ignore */ } }
       if (savedCode) {
         const lic = await verifyUnlockCode(savedCode);
-        if (lic) state.license = { name: lic.name, code: lic.code, at: (saved && saved.at) || '' };
+        if (lic) {
+          state.license = { name: lic.name, code: lic.code, at: (saved && saved.at) || '' };
+          if (fromCopy) await saveMeta('license', state.license);
+          try { localStorage.setItem(LIC_COPY_KEY, lic.code); } catch (_) { /* ignore */ }
+        }
       }
       wireLicence();
     }
@@ -5637,6 +5882,14 @@
     renderLastBackup();
     if (CFG.demoCopy) await unlockFromLink();
     if (state.memoryOnly) showNotice('This browser is not allowing the app to store data, so changes last only until the page is closed.', true);
+    try { state.backupDir = (await loadMeta('backupDir', null)) || null; } catch (_) { state.backupDir = null; }
+    if (state.backupDir && typeof state.backupDir.queryPermission !== 'function') state.backupDir = null;
+    $('backupEvery').value = String(await loadMeta('backupEvery', 1));
+    abSavedAt = Number(await loadMeta('autoBackupAt', 0)) || 0;
+    renderAutoBackup();
+    askToKeepData();
+    checkBrowser();
+    await abDaily();
     await checkBackupReminder();
     if (!state.plants.length && !migrateDismissed && await legacyDbAvailable()) {
       $('migrateBar').classList.remove('hidden');

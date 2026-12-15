@@ -894,7 +894,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.7': 'Stapeliad-versamelaar v1.7.7',
+    'Stapeliad Collector v1.7.8': 'Stapeliad-versamelaar v1.7.8',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1080,6 +1080,25 @@
     'Swipe or tap ‹ › to see the other photos': 'Swiep of tik ‹ › om die ander foto’s te sien'
   });
   Object.assign(AF, { '🗑 Delete': '🗑 Skrap' });
+  Object.assign(AF, {
+    '📁 Tap to save today’s backup in your backup folder.': '📁 Tik om vandag se rugsteun in jou rugsteunvouer te stoor.',
+    'Save backup': 'Stoor rugsteun',
+    'Please open the app in Chrome': 'Maak asseblief die app in Chrome oop',
+    'You opened Stapeliad Collector in': 'Jy het Stapeliad-versamelaar oopgemaak in',
+    'Open in Chrome': 'Maak oop in Chrome', 'Open in Microsoft Edge': 'Maak oop in Microsoft Edge',
+    '📲 Move my plants to Chrome first': '📲 Skuif eers my plante na Chrome',
+    'Continue in this browser for now': 'Gaan voort in hierdie blaaier vir eers',
+    '♻️ Had the app before?': '♻️ Het jy die app al voorheen gehad?',
+    'Get your plants, photos and licence back from your backup (Stapeliad backups folder, Google Drive, WhatsApp or Downloads).': 'Kry jou plante, foto’s en lisensie terug uit jou rugsteun (Stapeliad backups-vouer, Google Drive, WhatsApp of Downloads).',
+    '↺ Restore my plants': '↺ Herstel my plante',
+    '📁 Automatic daily backup': '📁 Outomatiese daaglikse rugsteun',
+    '📁 Set up automatic backups': '📁 Stel outomatiese rugsteun op',
+    'Save a backup now': 'Stoor nou ’n rugsteun',
+    '♻️ Restore from my backup folder': '♻️ Herstel uit my rugsteunvouer',
+    'Stop automatic backups': 'Stop outomatiese rugsteun',
+    'Remind me to back up': 'Herinner my om te rugsteun',
+    'every day': 'elke dag', 'every week': 'elke week', 'every 2 weeks': 'elke 2 weke', 'never': 'nooit'
+  });
   Object.assign(AF, {
     'Wrong name? Choose the right genus and species below and tap Save. Your photos and history stay with this plant, and it gets a new code to match.': 'Verkeerde naam? Kies die regte genus en spesie hieronder en tik Stoor. Jou foto’s en geskiedenis bly by hierdie plant, en dit kry ’n nuwe kode wat pas.',
     '✏️ Correct the name': '✏️ Maak die naam reg',

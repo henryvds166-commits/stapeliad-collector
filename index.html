@@ -40,6 +40,10 @@
     <p class="hero-tagline" data-i18n="heroTag">Keep a record of your stapeliads on your phone: <strong>photos, flowering, labels and backups</strong>. Free to try.</p>
     <button type="button" id="toggleHero" class="cover-toggle" aria-expanded="true">Hide cover</button>
   </section>
+  <section id="restoreFirst" class="restore-first hidden">
+    <div><strong>♻️ Had the app before?</strong><span>Get your plants, photos and licence back from your backup (Stapeliad backups folder, Google Drive, WhatsApp or Downloads).</span></div>
+    <button type="button" class="btn primary" id="restoreFirstBtn">↺ Restore my plants</button>
+  </section>
   <div id="updateBar" class="notice hidden">A new version is available. <button id="updateNow" class="smallbtn">Reload to update</button></div>
   <div id="installBar" class="notice install-bar hidden">
     <svg class="inst-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e6c98e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 7v7M9 11l3 3 3-3M10 19h4"></path></svg>
@@ -64,6 +68,7 @@
   </div>
   <div id="migrateBar" class="notice hidden"><span>Found plant records from an earlier version (v1.1 / v1.2) on this device.</span> <button id="migrateNow" class="smallbtn">Copy my data into v1.6</button> <button id="migrateDismiss" class="smallbtn">Not now</button></div>
   <div id="backupBanner" class="notice hidden"><span id="backupText"></span> <button id="backupNow" class="smallbtn">Back up now</button> <button id="backupLater" class="smallbtn">Later</button></div>
+  <div id="abBar" class="notice ab-bar hidden"><span>📁 Tap to save today’s backup in your backup folder.</span> <button type="button" id="abBarBtn" class="smallbtn">Save backup</button></div>
 
   <section id="welcomeCard" class="welcome hidden" aria-label="Getting started">
     <div class="welcome-head">
@@ -214,6 +219,20 @@
         <h3>Backup &amp; restore</h3>
         <p data-i18n="backupIntro">Your plants are saved <strong>only on this device</strong> — nothing is stored online. Make a backup regularly and keep a copy on your PC.</p>
         <p class="last-backup" id="lastBackupText">No backup made yet.</p>
+        <div class="autobackup" id="autoBackupBox">
+          <strong>📁 Automatic daily backup</strong>
+          <span id="autoBackupState"></span>
+          <div class="btn-row">
+            <button type="button" id="autoBackupSetup" class="btn primary">📁 Set up automatic backups</button>
+            <button type="button" id="autoBackupNow" class="btn secondary hidden">Save a backup now</button>
+            <button type="button" id="restoreFolder" class="btn secondary hidden">♻️ Restore from my backup folder</button>
+            <button type="button" id="autoBackupOff" class="smallbtn hidden">Stop automatic backups</button>
+          </div>
+          <label class="ab-every">Remind me to back up
+            <select id="backupEvery"><option value="1">every day</option><option value="7">every week</option><option value="14">every 2 weeks</option><option value="0">never</option></select>
+          </label>
+          <small id="persistState" class="persist-state hidden"></small>
+        </div>
         <button type="button" class="btn primary move-open" data-open-move>📲 Move my plants to another phone or PC</button>
         <p class="move-open-note">Step-by-step help that does the sending and finding for you.</p>
         <div class="btn-row">
@@ -1212,6 +1231,20 @@
     </div>
   </dialog>
 
+  <div id="browserScreen" class="browser-screen" hidden role="dialog" aria-modal="true" aria-labelledby="bsTitle">
+    <div class="bs-card">
+      <div class="bs-icon">🌐</div>
+      <h2 id="bsTitle">Please open the app in Chrome</h2>
+      <p id="bsWhy">You opened Stapeliad Collector in <strong id="bsName">another browser</strong>. Each browser keeps its own separate copy of the app, so plants saved here don’t show in Chrome, and automatic backups only work in Chrome or Edge.</p>
+      <a class="btn primary bs-go" id="bsChrome" href="#">Open in Chrome</a>
+      <a class="btn secondary bs-go" id="bsEdge" href="#">Open in Microsoft Edge</a>
+      <div class="bs-has hidden" id="bsHas">
+        <p id="bsHasText"></p>
+        <button type="button" class="btn secondary" id="bsMove">📲 Move my plants to Chrome first</button>
+      </div>
+      <button type="button" class="linkbtn" id="bsStay">Continue in this browser for now</button>
+    </div>
+  </div>
   <div id="installScreen" class="install-screen" hidden role="dialog" aria-modal="true" aria-labelledby="isTitle">
     <div class="is-card">
       <img class="is-icon" src="icon-192.png" alt="" width="96" height="96">
