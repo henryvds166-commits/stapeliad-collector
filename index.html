@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
-  <meta name="app-build" content="2.0-r2">
+  <meta name="app-build" content="2.0-r3">
   <title>Stapeliad Collector</title>
 </head>
 <body>
@@ -1334,16 +1334,17 @@
 
   <div id="browserScreen" class="browser-screen" hidden role="dialog" aria-modal="true" aria-labelledby="bsTitle">
     <div class="bs-card">
-      <div class="bs-icon">🌐</div>
-      <h2 id="bsTitle">Please open the app in Chrome</h2>
+      <div class="bs-hero"><img src="research-cover.jpg" alt=""><img class="bs-appicon" src="icon-192.png" alt="Stapeliad Collector"></div>
+      <h2 id="bsTitle">Your Stapeliad Collector works best in Chrome</h2>
       <p id="bsWhy">You opened Stapeliad Collector in <strong id="bsName">another browser</strong>. Each browser keeps its own separate copy of the app, so plants saved here don’t show in Chrome, and automatic backups only work in Chrome or Edge.</p>
-      <a class="btn primary bs-go" id="bsChrome" href="#">Open in Chrome</a>
-      <a class="btn secondary bs-go" id="bsEdge" href="#">Open in Microsoft Edge</a>
+      <ul class="bs-trust" id="bsTrust"></ul>
+      <a class="btn primary bs-go" id="bsChrome" href="#">Open my app in Chrome</a>
+      <a class="linkbtn bs-edge" id="bsEdge" href="#">or open it in Microsoft Edge</a>
       <div class="bs-has hidden" id="bsHas">
         <p id="bsHasText"></p>
         <button type="button" class="btn secondary" id="bsMove">📲 Move my plants to Chrome first</button>
       </div>
-      <button type="button" class="linkbtn" id="bsStay">Continue in this browser for now</button>
+      <button type="button" class="linkbtn" id="bsStay">Stay here for now</button>
     </div>
   </div>
   <div id="installScreen" class="install-screen" hidden role="dialog" aria-modal="true" aria-labelledby="isTitle">
@@ -1412,7 +1413,7 @@
 <script>
 /* If the page and the program are from different versions, offer to finish the update (plants are kept). */
 (function () {
-  if (window.APP_BUILD === '2.0-r2') return;
+  if (window.APP_BUILD === '2.0-r3') return;
   setTimeout(function () { if (window.__showUpdateFix) window.__showUpdateFix(); }, 50);
 })();
 </script>

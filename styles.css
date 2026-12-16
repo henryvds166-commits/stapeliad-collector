@@ -1031,3 +1031,16 @@ a.big-action{display:flex;text-decoration:none;align-items:center}
 .wn-list{list-style:none;margin:6px 0 14px;padding:0;display:flex;flex-direction:column;gap:10px}
 .wn-list li{display:flex;gap:10px;align-items:flex-start;line-height:1.45;color:#33433b}
 .wn-list li>span:first-child{font-size:22px;line-height:1.1}
+
+/* v2.0: friendlier "use Chrome" notice */
+.bs-card{padding:0 0 18px;overflow:hidden}
+.bs-card>*:not(.bs-hero){margin-left:20px;margin-right:20px}
+.bs-hero{position:relative;height:130px;margin-bottom:34px}
+.bs-hero>img:first-child{width:100%;height:100%;object-fit:cover;display:block}
+.bs-appicon{position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);width:68px;height:68px;border-radius:18px;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.25);background:#fff}
+.bs-card h2{font-size:1.3rem;line-height:1.25}
+.bs-trust{list-style:none;padding:10px 12px;margin:2px 0 4px;background:#eef6ef;border:1px solid #cfe3d2;border-radius:12px;text-align:left;display:flex;flex-direction:column;gap:6px;font-size:.92rem;line-height:1.4;color:#183d32}
+.bs-trust li{padding-left:24px;position:relative}
+.bs-trust li::before{content:"✓";position:absolute;left:2px;top:0;color:#1f6b2e;font-weight:900}
+.bs-edge{display:block;text-align:center;font-size:.92rem}
+.bs-hero>img:first-child{object-position:center 78%}

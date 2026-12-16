@@ -1,5 +1,5 @@
 // ---------- v2.0-r2: make sure the page and this program belong together ----------
-window.APP_BUILD = '2.0-r2';
+window.APP_BUILD = '2.0-r3';
 window.__showUpdateFix = function () {
   if (document.getElementById('updateFixBar')) return;
   const af = /(^|[?&])lang=af/.test(location.search) || (function () { try { return /af/.test(localStorage.getItem('stapeliad-lang') || ''); } catch (e) { return false; } })();
@@ -2876,18 +2876,25 @@ window.__showUpdateFix = function () {
     try { if (sessionStorage.getItem('stapeliad-stay-browser') === '1') return; } catch (_) { /* ignore */ }
     const own = state.plants.filter((p) => !String(p.id).startsWith('demo-')).length;
     $('bsWhy').innerHTML = L(
-      `You opened Stapeliad Collector in <strong>${esc(name)}</strong>. Each browser keeps its own separate copy of the app, so plants saved here don’t show in Chrome, and automatic backups only work in Chrome or Edge.`,
-      `Jy het Stapeliad-versamelaar in <strong>${esc(name)}</strong> oopgemaak. Elke blaaier hou sy eie aparte kopie van die app, so plante wat hier gestoor is, wys nie in Chrome nie, en outomatiese rugsteun werk net in Chrome of Edge.`);
+      `Hello! 👋 You opened the app in <strong>${esc(name)}</strong>. That’s fine, but each browser keeps its own copy of your plants, and the automatic safe copies only work in Chrome. Using Chrome every time keeps all your plants together.`,
+      `Hallo! 👋 Jy het die app in <strong>${esc(name)}</strong> oopgemaak. Dis reg so, maar elke blaaier hou sy eie kopie van jou plante, en die outomatiese veilige kopieë werk net in Chrome. As jy elke keer Chrome gebruik, bly al jou plante bymekaar.`);
+    $('bsTrust').innerHTML = [
+      L(`It is the same Stapeliad Collector app, from <b>${esc(location.host)}</b>.`, `Dit is dieselfde Stapeliad-versamelaar-app, van <b>${esc(location.host)}</b>.`),
+      L('Chrome is Google’s own browser. It is already on almost every Android phone.', 'Chrome is Google se eie blaaier. Dit is reeds op byna elke Android-foon.'),
+      L('Nothing is paid, sent or shared when you tap the button.', 'Niks word betaal, gestuur of gedeel wanneer jy die knoppie tik nie.')
+    ].map((t) => `<li>${t}</li>`).join('');
     $('bsChrome').href = browserIntent('com.android.chrome', !own);
     $('bsEdge').href = browserIntent('com.microsoft.emmx', !own);
-    $('bsTitle').textContent = L('Please open the app in Chrome', 'Maak asseblief die app in Chrome oop');
-    $('bsChrome').textContent = L('Open in Chrome', 'Maak oop in Chrome');
+    $('bsTitle').textContent = L('Your Stapeliad Collector works best in Chrome', 'Jou Stapeliad-versamelaar werk die beste in Chrome');
+    $('bsChrome').textContent = L('Open my app in Chrome', 'Maak my app in Chrome oop');
+    $('bsTrust').classList.remove('hidden');
     $('bsEdge').classList.remove('hidden');
     $('bsMove').textContent = L('📲 Move my plants to Chrome', '📲 Skuif my plante na Chrome');
     if (!own) $('bsWhy').innerHTML += ' ' + L('<br><br>🗑 <strong>This copy has no plants</strong>, so you can safely remove its icon after the app is in Chrome.', '<br><br>🗑 <strong>Hierdie kopie het geen plante nie</strong>, so jy kan sy ikoon veilig verwyder nadat die app in Chrome is.');
     const moved = await loadMeta('movedOut', null);
     if (moved && moved.at) {
-      $('bsTitle').textContent = L('⚠ This is the OLD copy', '⚠ Dit is die OU kopie');
+      $('bsTitle').textContent = L('This is your old copy', 'Dit is jou ou kopie');
+      $('bsTrust').classList.add('hidden');
       $('bsWhy').innerHTML = L(
         `Your plants were moved to Chrome on <strong>${esc(fmtDate(moved.at))}</strong> (${esc(String(moved.plants))} plants, ${esc(String(moved.photos))} photos). From now on, open Stapeliad Collector in <strong>Chrome</strong>.<br><br>🗑 You can remove <strong>this</strong> icon: press and hold it, then tap <strong>Remove</strong> or <strong>Uninstall</strong>. First check that your plants show in Chrome.`,
         `Jou plante is op <strong>${esc(fmtDate(moved.at))}</strong> na Chrome geskuif (${esc(String(moved.plants))} plante, ${esc(String(moved.photos))} foto’s). Maak voortaan Stapeliad-versamelaar in <strong>Chrome</strong> oop.<br><br>🗑 Jy kan <strong>hierdie</strong> ikoon verwyder: druk en hou dit, en tik dan <strong>Verwyder</strong> of <strong>Deïnstalleer</strong>. Kyk eers dat jou plante in Chrome wys.`);
