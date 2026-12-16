@@ -1,3 +1,18 @@
+# Stapeliad Collector — Version 2.0
+
+## What's new in v2.0 (easier for beginners, same look)
+- Add a plant: the first tab starts with "📷 Start with a photo" (Take photo / From gallery, with small pictures of what was added). "Status" is now "Where is this plant?" further down. The button says "✅ Save plant", and the message says how many photos were saved.
+- Backup: two big buttons, "💾 Save a safe copy" and "♻️ Get my plants back", each with a simple step-by-step chooser (folder, WhatsApp, Google Drive). All the old backup buttons are still there under "More backup options".
+- Before the camera opens the first time, a screen explains "Tap ALLOW". If the camera was blocked, the app explains how to switch it back on.
+- A+ button in the header for bigger text.
+- Excel lists, Word lists, plants for sale, help and resources are grouped under "🧰 More tools" (opens with one tap and stays open if you leave it open).
+- "Show advanced features" is now just under My plants.
+- Licence: the app says clearly that it remembers the code, shows the code with "Copy" and "Keep my code in WhatsApp", accepts a whole pasted WhatsApp message, and has "Already paid but can't find your code?" help.
+- Android: opened in Samsung Internet (or another browser)? "Move my plants to Chrome" does it in 2 steps on the same phone. The old copy then says "OLD COPY", so collectors remove the right icon.
+- Backups and restores say how many plants and photos they hold.
+- A one-time "What's new in v2.0" card for people who already had plants.
+- config.js: optional licence.sellerWhatsApp (e.g. '27821234567') adds an "Ask on WhatsApp" button for lost codes.
+
 # Stapeliad Collector — Version 1.7.8
 
 ## What's new in v1.7.8

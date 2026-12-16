@@ -30,6 +30,7 @@
       <p id="brandTag"></p>
     </div>
   </div>
+  <button type="button" class="bigtext-btn" id="bigText" aria-pressed="false" title="Bigger text">A+</button>
   <div class="seg lang-switch" role="group" aria-label="Language / Taal"><button type="button" data-lang="en" lang="en">English</button><button type="button" data-lang="af" lang="af">Afrikaans</button></div>
   <div class="status"><span class="dot" id="connDot"></span><span id="connection">Checking connection…</span></div>
 </header>
@@ -206,6 +207,13 @@
   <div class="source-toggle-row">
     <label class="source-toggle" title="Where you bought or got each plant (nursery, friend, plant fair …)"><input type="checkbox" id="showSource" role="switch"> <span>Show where I got each plant</span></label>
   </div>
+  <section class="settings-card adv-near" aria-label="Settings">
+    <label class="switch-row">
+      <span><strong>Show advanced features</strong><small>Plant ID labels &amp; QR codes, legal and CITES fields, accepted names, growth-season filter, treatment product list, losses by genus, import and taxonomy tools.</small></span>
+      <input type="checkbox" id="advancedToggle" role="switch">
+      <span class="switch" aria-hidden="true"></span>
+    </label>
+  </section>
 
   <div id="notice" class="notice hidden"></div>
   <div id="exampleNote" class="notice example-note hidden"><span>This is an example plant to show what a record looks like.</span> <button type="button" id="removeExample" class="smallbtn">Remove example</button></div>
@@ -219,6 +227,12 @@
         <h3>Backup &amp; restore</h3>
         <p data-i18n="backupIntro">Your plants are saved <strong>only on this device</strong> — nothing is stored online. Make a backup regularly and keep a copy on your PC.</p>
         <p class="last-backup" id="lastBackupText">No backup made yet.</p>
+        <div class="safe-actions">
+          <button type="button" class="btn primary big-action" id="openSafe">💾 Save a safe copy</button>
+          <button type="button" class="btn secondary big-action" id="openGetBack">♻️ Get my plants back</button>
+        </div>
+        <details class="backup-more" id="backupMore">
+          <summary>More backup options</summary>
         <div class="autobackup" id="autoBackupBox">
           <strong>📁 Automatic daily backup</strong>
           <span id="autoBackupState"></span>
@@ -258,9 +272,13 @@
           <p class="wa-tip">Restoring only adds and updates plants — it never deletes anything. Big backups with many photos are fine: WhatsApp takes documents up to 2 GB.</p></div>
         </details>
         <button type="button" id="exportCsv" class="linkbtn">Download a plant table for Excel (.csv)</button>
+        </details>
         <span class="storage-label" id="storageInfo">Stored on this device</span>
       </div>
     </article>
+    <details class="more-tools" id="moreTools">
+      <summary><span>🧰 More tools</span><small>Excel lists, Word lists, plants for sale, help and resources</small></summary>
+      <div class="more-tools-grid">
     <article class="manage-card import-card">
       <div class="manage-icon">📥</div>
       <div>
@@ -365,6 +383,8 @@
         </div>
       </div>
     </article>
+      </div>
+    </details>
     <article class="manage-card adv">
       <div class="manage-icon">▦</div>
       <div>
@@ -415,13 +435,6 @@
     </div>
   </section>
 
-  <section class="settings-card" aria-label="Settings">
-    <label class="switch-row">
-      <span><strong>Show advanced features</strong><small>Plant ID labels &amp; QR codes, legal and CITES fields, accepted names, growth-season filter, treatment product list, losses by genus, import and taxonomy tools.</small></span>
-      <input type="checkbox" id="advancedToggle" role="switch">
-      <span class="switch" aria-hidden="true"></span>
-    </label>
-  </section>
 
   <footer><span id="footerName"></span><span id="footerNote"></span><button type="button" class="linkbtn inline" data-open-terms>Terms &amp; conditions</button></footer>
   <p class="welcome-again"><button type="button" class="btn secondary" id="welcomeReopen">👋 Show the Welcome steps again</button></p>
@@ -459,14 +472,6 @@
             <button type="button" id="newCode" class="smallbtn">Issue new code</button>
           </div>
         </div>
-        <label>Status
-          <select id="status">
-            <option value="collection">In my collection</option>
-            <option value="propagating" class="adv-opt">Rooting / propagating</option>
-            <option value="reference">Wishlist (I don’t have it yet)</option>
-            <option value="deceased">Lost (the plant died)</option>
-          </select>
-        </label>
         <div class="wide correct-box hidden" id="correctBox">
           <span id="correctText">Wrong name? Choose the right genus and species below and tap Save. Your photos and history stay with this plant, and it gets a new code to match.</span>
           <button type="button" class="btn secondary" id="correctNameBtn">✏️ Correct the name</button>
@@ -479,6 +484,7 @@
             <button type="button" class="btn secondary" id="unnamedGallery">🖼 From gallery</button>
           </div>
           <small id="unnamedCount" class="unnamed-count hidden"></small>
+          <div class="quick-thumbs" id="quickThumbs"></div>
         </div>
         <div class="wide picker">
           <span class="eyebrow">CHOOSE YOUR PLANT FROM THE LIST</span>
@@ -495,6 +501,14 @@
         </label>
 
         <label>How many plants of this one?<input id="quantity" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
+        <label>Where is this plant?
+          <select id="status">
+            <option value="collection">In my collection</option>
+            <option value="propagating" class="adv-opt">Rooting / propagating</option>
+            <option value="reference">Wishlist (I don’t have it yet)</option>
+            <option value="deceased">Lost (the plant died)</option>
+          </select>
+        </label>
         <div class="salebox">
           <label class="checkline"><span><input type="checkbox" id="forSale"> <strong>🛒 For sale</strong></span><small>Puts this plant on your “Plants for sale” list.</small></label>
           <label id="saleQtyWrap" class="hidden">How many for sale?<input id="forSaleQty" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
@@ -691,7 +705,7 @@
     <button type="button" id="cloneRecord" class="btn secondary hidden">＋ Another pot</button>
     <span></span>
     <button type="button" id="cancelDialog" class="btn secondary">Cancel</button>
-    <button type="submit" form="recordForm" id="saveRecordBtn" class="btn primary">Save record</button>
+    <button type="submit" form="recordForm" id="saveRecordBtn" class="btn primary">✅ Save plant</button>
   </div>
 </dialog>
 
@@ -792,7 +806,17 @@
     <div class="unlock-success">✓</div>
     <h3 id="unlockDoneTitle"></h3>
     <p id="unlockDoneText"></p>
-    <p>To use your licence on another phone or PC, open your unlock link on that device, or paste the same unlock code there.</p>
+    <p class="lic-remember">✅ <strong>This device remembers your code.</strong> You don’t need to type it again, also not after an update. It is also inside every 💾 safe copy, so “Get my plants back” brings the licence back too.</p>
+    <div class="mycode-box">
+      <span>Your unlock code</span>
+      <code id="myCode"></code>
+      <div class="btn-row">
+        <button type="button" class="btn secondary" id="copyMyCode">📋 Copy my code</button>
+        <a class="btn wa-btn" id="waMyCode" href="#" target="_blank" rel="noopener">💬 Keep my code in WhatsApp</a>
+      </div>
+      <small>Tip: send it to yourself (the chat with your own name), so you can always find it.</small>
+    </div>
+    <p>To use your licence on another phone or PC, paste the same code there, or open your unlock link on that device.</p>
     <div id="sampleChoice" class="hidden">
       <p>The sample plants are still here. Remove them now? Your own plants are not touched.</p>
       <div class="btn-row">
@@ -827,6 +851,14 @@
         <p id="unlockStatus" class="unlock-status" role="status"></p>
       </li>
     </ol>
+    <details class="lost-code">
+      <summary>🔑 Already paid but can’t find your code?</summary>
+      <ol>
+        <li><strong>Look in WhatsApp.</strong> Open the chat where you received your code, tap <b>⋮ › Search</b> and type <b>STP1</b>. Press and hold the message, tap <b>Copy</b>, and paste it in the box above. The whole message is fine.</li>
+        <li><strong>Get it back from a safe copy.</strong> If you made a backup before, it holds your licence. <button type="button" class="linkbtn inline" id="lostGetBack">♻️ Get my plants back</button></li>
+        <li id="lostAskRow"><strong>Ask for it again.</strong> <span id="lostAskText"></span> <span id="lostAskBtns" class="btn-row"></span></li>
+      </ol>
+    </details>
     <p class="terms-note" data-i18n="termsNote">By buying a licence you agree to the <button type="button" class="linkbtn inline" data-open-terms>terms &amp; conditions</button>.</p>
   </div>
   <div class="dialogactions">
@@ -1115,6 +1147,73 @@
   </div>
 </dialog>
 
+<dialog id="safeDialog" class="guide-dialog">
+  <div class="gd-head"><h3>💾 Save a safe copy</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <p class="gd-lead" id="safeLead"></p>
+  <p class="gd-q">Where do you want to keep the copy?</p>
+  <button type="button" class="gd-tile" id="safeFolder">
+    <span class="gd-ico">📁</span><span><strong id="safeFolderTitle">Automatically, every day</strong><small id="safeFolderText">Best choice. The app saves a copy by itself in a “Stapeliad backups” folder on this phone or PC. Choose Documents once, then tap Allow.</small></span>
+  </button>
+  <button type="button" class="gd-tile" id="safeWa">
+    <span class="gd-ico">💬</span><span><strong>WhatsApp to myself</strong><small>1. Tap here. 2. Choose <b>WhatsApp</b>. 3. Choose the chat with your own name (<b>You</b> / <b>Message yourself</b>). 4. Tap send ➤.</small></span>
+  </button>
+  <button type="button" class="gd-tile" id="safeFile">
+    <span class="gd-ico">☁️</span><span><strong>Google Drive, email or this device</strong><small>On a phone, choose <b>Drive</b> (or Gmail) in the menu that opens. On a PC the file goes to <b>Downloads</b>.</small></span>
+  </button>
+  <p class="gd-foot">Tip: keep a copy in two places, for example the folder and WhatsApp.</p>
+</dialog>
+
+<dialog id="getBackDialog" class="guide-dialog">
+  <div class="gd-head"><h3>♻️ Get my plants back</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <p class="gd-lead">Your plants, photos and licence come back from a safe copy. Nothing on this phone is deleted.</p>
+  <p class="gd-note hidden" id="gbNote">📥 Your plants file is in <b>Downloads</b>. Tap <b>📄 Choose the file</b> at the bottom, then open <b>Downloads</b> and tap the newest <b>stapeliad-collector-backup</b> file.</p>
+  <p class="gd-q">Where is your safe copy?</p>
+  <button type="button" class="gd-tile" id="getFolder">
+    <span class="gd-ico">📁</span><span><strong>In my backup folder</strong><small>Choose <b>Documents</b> (or the “Stapeliad backups” folder). The app finds the newest copy by itself.</small></span>
+  </button>
+  <div class="gd-tile gd-static">
+    <span class="gd-ico">💬</span><span><strong>In WhatsApp</strong><small>1. Open WhatsApp and the chat with your own name. 2. Tap the newest file called <b>stapeliad-collector-backup</b> with the latest date, so it downloads. 3. Come back here and tap <b>Choose the file</b> below, then look in <b>Downloads</b> or <b>WhatsApp Documents</b>.</small></span>
+  </div>
+  <div class="gd-tile gd-static">
+    <span class="gd-ico">☁️</span><span><strong>In Google Drive, email or Downloads</strong><small>Tap <b>Choose the file</b> below and pick the newest <b>stapeliad-collector-backup</b> file.</small></span>
+  </div>
+  <button type="button" class="btn primary big-action" id="getFile">📄 Choose the file</button>
+</dialog>
+
+<dialog id="whatsNewDialog" class="guide-dialog">
+  <div class="gd-head"><h3>🌱 What’s new in v2.0</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <div id="whatsNewBody"></div>
+  <button type="button" class="btn primary big-action" id="whatsNewOk">OK, got it</button>
+</dialog>
+
+<dialog id="moveChromeDialog" class="guide-dialog">
+  <div class="gd-head"><h3>📲 Move my plants to Chrome</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <p class="gd-lead">Two easy steps on this same phone. Nothing is deleted here.</p>
+  <div class="mc-step">
+    <span class="mc-num">1</span>
+    <div><strong>Save my plants on this phone</strong>
+      <small>Makes one file with all your plants, photos and licence, in <b>Downloads</b>.</small>
+      <button type="button" class="btn primary big-action" id="mcSave">💾 Save my plants</button>
+      <p class="mc-ok hidden" id="mcSaved"></p>
+    </div>
+  </div>
+  <div class="mc-step mc-off" id="mcStep2">
+    <span class="mc-num">2</span>
+    <div><strong>Open Chrome and get them</strong>
+      <small>Chrome opens the app. Tap <b>📄 Choose the file</b>, then <b>Downloads</b>, then the newest <b>stapeliad-collector-backup</b> file.</small>
+      <a class="btn primary big-action" id="mcOpen" href="#">Open in Chrome ›</a>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="camHelpDialog" class="guide-dialog">
+  <div class="gd-head"><h3>📷 The phone will ask permission</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <p class="gd-lead">Your phone will now ask if Stapeliad Collector may use the camera.</p>
+  <div class="gd-big">Tap <strong>ALLOW</strong><br><small>(or “While using the app”)</small></div>
+  <p class="gd-foot">If you tap “Don’t allow”, the camera can’t take photos. You can still choose photos from the gallery.</p>
+  <button type="button" class="btn primary big-action" id="camHelpOk">OK, open the camera</button>
+</dialog>
+
 <dialog id="nameCorrectedDialog" class="nc-dialog">
   <input type="hidden" id="ncPlantId">
   <h3>✅ <span id="ncTitle">Name corrected</span></h3>
@@ -1149,6 +1248,7 @@
 
 <div id="toast" class="toast hidden"><span id="toastMsg"></span><button type="button" id="toastUndo" class="smallbtn">Undo</button></div>
 
+<script>try{if(localStorage.getItem('stapeliad-big-text')==='1')document.documentElement.classList.add('big-text')}catch(e){}</script>
 <script src="config.js"></script>
 <script src="i18n.js"></script>
 <script src="licence.js"></script>

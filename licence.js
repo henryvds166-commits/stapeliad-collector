@@ -30,8 +30,29 @@
   }
 
   // Resolves to { ok: true, name, code } or { ok: false, reason: 'empty' | 'format' | 'invalid' | 'insecure' }.
+  // v2.0: a whole pasted WhatsApp message also works: try every place a code could be.
+  function candidates(input) {
+    const raw = String(input || '');
+    const out = [];
+    const add = (c) => { if (c && !out.includes(c)) out.push(c); };
+    add(extractCode(raw));
+    (raw.match(/STP1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) || []).forEach(add);
+    const joined = raw.replace(/\s+/g, '');
+    (joined.match(/STP1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) || []).forEach(add);
+    return out;
+  }
   async function verify(input) {
-    const code = extractCode(input);
+    const list = candidates(input);
+    if (!list.length) return { ok: false, reason: 'empty' };
+    let last = { ok: false, reason: 'format' };
+    for (const c of list) {
+      const r = await verifyOne(c);
+      if (r.ok) return r;
+      if (r.reason === 'insecure' || (r.reason === 'invalid' && last.reason === 'format')) last = r;
+    }
+    return last;
+  }
+  async function verifyOne(code) {
     if (!code) return { ok: false, reason: 'empty' };
     const parts = code.split('.');
     if (parts.length !== 3 || parts[0] !== PREFIX) return { ok: false, reason: 'format' };

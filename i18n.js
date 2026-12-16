@@ -894,7 +894,7 @@
   // ---- v1.6.8: photo enhancement, steady shot, timer ----
   Object.assign(AF, {
     'Stapeliad Collector v1.6.8': 'Stapeliad-versamelaar v1.6.8',
-    'Stapeliad Collector v1.7.8': 'Stapeliad-versamelaar v1.7.8',
+    'Stapeliad Collector v2.0': 'Stapeliad-versamelaar v2.0',
     '✨ Enhance: On': '✨ Verbeter: Aan',
     '✨ Enhance: Off': '✨ Verbeter: Af',
     '✋ Steady shot: On': '✋ Stil skoot: Aan',
@@ -1080,6 +1080,49 @@
     'Swipe or tap ‹ › to see the other photos': 'Swiep of tik ‹ › om die ander foto’s te sien'
   });
   Object.assign(AF, { '🗑 Delete': '🗑 Skrap' });
+  Object.assign(AF, {
+    '🌱 What’s new in v2.0': '🌱 Wat is nuut in v2.0',
+    'OK, got it': 'OK, ek verstaan'
+  });
+  Object.assign(AF, {
+    '📲 Move my plants to Chrome': '📲 Skuif my plante na Chrome',
+    'Two easy steps on this same phone. Nothing is deleted here.': 'Twee maklike stappe op dieselfde foon. Niks word hier geskrap nie.',
+    'Save my plants on this phone': 'Stoor my plante op hierdie foon', '💾 Save my plants': '💾 Stoor my plante',
+    'Open Chrome and get them': 'Maak Chrome oop en kry hulle', 'Open in Chrome ›': 'Maak oop in Chrome ›'
+  });
+  Object.assign(AF, {
+    'This device remembers your code.': 'Hierdie toestel onthou jou kode.',
+    'Your unlock code': 'Jou ontsluitkode', '📋 Copy my code': '📋 Kopieer my kode', '💬 Keep my code in WhatsApp': '💬 Hou my kode in WhatsApp',
+    'Tip: send it to yourself (the chat with your own name), so you can always find it.': 'Wenk: stuur dit na jouself (die klets met jou eie naam), sodat jy dit altyd kan kry.',
+    'To use your licence on another phone or PC, paste the same code there, or open your unlock link on that device.': 'Om jou lisensie op ’n ander foon of rekenaar te gebruik, plak dieselfde kode daar, of maak jou ontsluitskakel op daardie toestel oop.',
+    '🔑 Already paid but can’t find your code?': '🔑 Reeds betaal maar kan nie jou kode kry nie?',
+    'Look in WhatsApp.': 'Kyk in WhatsApp.', 'Get it back from a safe copy.': 'Kry dit terug uit ’n veilige kopie.',
+    'If you made a backup before, it holds your licence.': 'As jy voorheen ’n rugsteun gemaak het, hou dit jou lisensie.',
+    'Ask for it again.': 'Vra weer daarvoor.'
+  });
+  Object.assign(AF, {
+    'Where is this plant?': 'Waar is hierdie plant?', '✅ Save plant': '✅ Stoor plant',
+    '💾 Save a safe copy': '💾 Stoor ’n veilige kopie', '♻️ Get my plants back': '♻️ Kry my plante terug',
+    'More backup options': 'Meer rugsteunopsies',
+    'Where do you want to keep the copy?': 'Waar wil jy die kopie hou?',
+    'Automatically, every day': 'Outomaties, elke dag',
+    'Best choice. The app saves a copy by itself in a “Stapeliad backups” folder on this phone or PC. Choose Documents once, then tap Allow.': 'Beste keuse. Die app stoor self ’n kopie in ’n “Stapeliad backups”-vouer op hierdie foon of rekenaar. Kies een keer Documents en tik dan Laat toe.',
+    'WhatsApp to myself': 'WhatsApp na myself',
+    'Google Drive, email or this device': 'Google Drive, e-pos of hierdie toestel',
+    'Tip: keep a copy in two places, for example the folder and WhatsApp.': 'Wenk: hou ’n kopie op twee plekke, byvoorbeeld die vouer en WhatsApp.',
+    'Your plants, photos and licence come back from a safe copy. Nothing on this phone is deleted.': 'Jou plante, foto’s en lisensie kom terug uit ’n veilige kopie. Niks op hierdie foon word geskrap nie.',
+    'Where is your safe copy?': 'Waar is jou veilige kopie?',
+    'In my backup folder': 'In my rugsteunvouer', 'In WhatsApp': 'In WhatsApp',
+    'In Google Drive, email or Downloads': 'In Google Drive, e-pos of Downloads',
+    '📄 Choose the file': '📄 Kies die lêer',
+    '📷 The phone will ask permission': '📷 Die foon sal toestemming vra',
+    'Your phone will now ask if Stapeliad Collector may use the camera.': 'Jou foon sal nou vra of Stapeliad-versamelaar die kamera mag gebruik.',
+    'Tap': 'Tik', '(or “While using the app”)': '(of “Terwyl die app gebruik word”)',
+    'If you tap “Don’t allow”, the camera can’t take photos. You can still choose photos from the gallery.': 'As jy “Moenie toelaat nie” tik, kan die kamera nie foto’s neem nie. Jy kan steeds foto’s uit die galery kies.',
+    'OK, open the camera': 'OK, maak die kamera oop',
+    '🧰 More tools': '🧰 Meer gereedskap',
+    'Excel lists, Word lists, plants for sale, help and resources': 'Excel-lyste, Word-lyste, plante te koop, hulp en bronne'
+  });
   Object.assign(AF, {
     '📁 Tap to save today’s backup in your backup folder.': '📁 Tik om vandag se rugsteun in jou rugsteunvouer te stoor.',
     'Save backup': 'Stoor rugsteun',

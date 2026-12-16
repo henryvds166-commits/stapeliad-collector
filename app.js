@@ -1450,21 +1450,26 @@
   let dialogUnnamed = '';
   let unnamedBoxMode = 'off';
   function updateUnnamedBox(isEdit, cloneFrom) {
-    if (isEdit !== undefined) unnamedBoxMode = dialogUnnamed ? 'edit' : (!isEdit && !cloneFrom ? 'new' : 'off');
+    if (isEdit !== undefined) unnamedBoxMode = dialogUnnamed ? 'edit' : (!isEdit && !cloneFrom ? 'new' : 'named');
     const box = $('unnamedBox');
     if (!box) return;
     box.classList.toggle('hidden', unnamedBoxMode === 'off');
     if (unnamedBoxMode === 'off') return;
     const editing = unnamedBoxMode === 'edit';
-    $('unnamedTitle').textContent = editing ? L('🌱 This plant has no name yet', '🌱 Hierdie plant het nog nie ’n naam nie') : L('🤔 Don’t know the name yet?', '🤔 Ken jy nog nie die naam nie?');
-    $('unnamedText').textContent = editing
+    const named = unnamedBoxMode === 'named';
+    box.classList.toggle('photo-box', named || unnamedBoxMode === 'new');
+    $('unnamedTitle').textContent = named ? L('📷 Photos of this plant', '📷 Foto’s van hierdie plant') : editing ? L('🌱 This plant has no name yet', '🌱 Hierdie plant het nog nie ’n naam nie') : L('📷 Start with a photo', '📷 Begin met ’n foto');
+    $('unnamedText').textContent = named
+      ? L('Add more photos here. Tap a photo to see it big. Flowering dates and photo types are on the “Photos & flowers” tab.', 'Voeg hier nog foto’s by. Tik ’n foto om dit groot te sien. Blomdatums en fotosoorte is op die “Foto’s en blomme”-oortjie.')
+      : editing
       ? L('Choose the genus and species below when you know them, then tap Save. Not sure yet? Just tap Save and it stays under “Not yet named”.', 'Kies die genus en spesie hieronder wanneer jy dit weet, en tik dan Stoor. Nog nie seker nie? Tik net Stoor en dit bly onder “Nog nie benoem nie”.')
-      : L('Just add a photo and save. The plant goes under “Not yet named”, and you can add the genus and species later.', 'Voeg net ’n foto by en stoor. Die plant gaan onder “Nog nie benoem nie”, en jy kan die genus en spesie later byvoeg.');
+      : L('Take or choose a photo, then pick the name below. Don’t know the name? Just tap ✅ Save plant: you can add the name later.', 'Neem of kies ’n foto en kies dan die naam hieronder. Ken jy nie die naam nie? Tik net ✅ Stoor plant: jy kan die naam later byvoeg.');
     $('unnamedCam').classList.toggle('hidden', editing);
     $('unnamedGallery').classList.toggle('hidden', editing);
     const n = workingPhotos.length;
+    $('quickThumbs').innerHTML = workingPhotos.slice(0, 8).map((ph, k) => `<button type="button" class="qt" data-zoom-working="${k}" aria-label="${esc(L(`Photo ${k + 1}`, `Foto ${k + 1}`))}"><img src="${thumbSrc(ph)}" alt=""></button>`).join('') + (n > 8 ? `<span class="qt-more">+${n - 8}</span>` : '');
     $('unnamedCount').classList.toggle('hidden', editing || !n);
-    $('unnamedCount').textContent = n === 1 ? L('✅ 1 photo added. You can tap Save now.', '✅ 1 foto bygevoeg. Jy kan nou Stoor tik.') : L(`✅ ${n} photos added. You can tap Save now.`, `✅ ${n} foto’s bygevoeg. Jy kan nou Stoor tik.`);
+    $('unnamedCount').textContent = n === 1 ? L('✅ 1 photo added.', '✅ 1 foto bygevoeg.') : L(`✅ ${n} photos added.`, `✅ ${n} foto’s bygevoeg.`);
   }
 
   // ---------- photos ----------
@@ -1729,7 +1734,18 @@
     return false;
   }
 
-  function openCamera({ label = 'Flower face', title = 'Take photo', onPhotos }) {
+  let camHelpThen = null;
+  function openCamera(opts) {
+    if (!cameraSupported() || prefersNativeCamera()) { openCameraNow(opts); return; }
+    let seen = false;
+    try { seen = localStorage.getItem('stapeliad-cam-help') === '1'; } catch (_) { /* ignore */ }
+    const go = () => { try { localStorage.setItem('stapeliad-cam-help', '1'); } catch (_) { /* ignore */ } openCameraNow(opts); };
+    if (seen || !navigator.permissions || !navigator.permissions.query) { if (!seen) { camHelpThen = go; $('camHelpDialog').showModal(); } else openCameraNow(opts); return; }
+    navigator.permissions.query({ name: 'camera' }).then((st) => {
+      if (st.state === 'granted') go(); else { camHelpThen = go; $('camHelpDialog').showModal(); }
+    }).catch(() => { camHelpThen = go; $('camHelpDialog').showModal(); });
+  }
+  function openCameraNow({ label = 'Flower face', title = 'Take photo', onPhotos }) {
     if (!cameraSupported() || prefersNativeCamera()) { nativeCameraWithTip(label, onPhotos); return; }
     $('camNative').classList.remove('pulse-native');
     $('camNativePrefRow').classList.add('hidden');
@@ -1791,6 +1807,16 @@
         if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) break;   // permission refused: trying again won't help
         if (err && err.name === 'TimeoutError' && ++timeouts >= 2) break;   // a camera that hangs twice won't start: offer the phone's camera app
       }
+    }
+    if (lastErr && lastErr.name === 'NotAllowedError') {
+      $('camShutter').disabled = true;
+      $('camShutter').classList.add('hidden');
+      $('cameraStage').classList.add('hidden');
+      $('cameraStatus').innerHTML = L(
+        '<strong>The camera is switched off for this app.</strong><br>To switch it on: tap the <b>🔒 or ⓘ</b> next to the web address (or in the installed app: <b>⋮ › App info › Permissions › Camera › Allow</b>), then come back and tap Take photo again.<br>Or tap <strong>📷 Phone camera app</strong> below.',
+        '<strong>Die kamera is vir hierdie app afgeskakel.</strong><br>Om dit aan te skakel: tik die <b>🔒 of ⓘ</b> langs die webadres (of in die geïnstalleerde app: <b>⋮ › App-inligting › Toestemmings › Kamera › Laat toe</b>), kom dan terug en tik weer Neem foto.<br>Of tik <strong>📷 Foon se kameratoep</strong> hieronder.');
+      $('camNative').classList.add('pulse-native');
+      return;
     }
     camFailed(lastErr && lastErr.name === 'NotAllowedError'
       ? L('camera permission was not given', 'kamera-toestemming is nie gegee nie')
@@ -2593,6 +2619,14 @@
     };
   }
 
+  // v1.7.8: say how many plants and photos a backup holds, so a backup without photos is noticed straight away
+  function backupSummary(payload, bytes) {
+    const plants = (payload.plants || []).length;
+    const photos = (payload.plants || []).reduce((s, p) => s + ((p.photos || []).filter((ph) => ph && String(ph.dataUrl || '').startsWith('data:image/')).length), 0);
+    const mb = bytes ? ` (${(bytes / 1048576).toFixed(bytes > 10485760 ? 0 : 1)} MB)` : '';
+    return { plants, photos, text: L(`${plants} plant${plants === 1 ? '' : 's'} and ${photos} photo${photos === 1 ? '' : 's'}${mb}`, `${plants} plant${plants === 1 ? '' : 'e'} en ${photos} foto${photos === 1 ? '' : '’s'}${mb}`) };
+  }
+
   async function backupDone() {
     await saveMeta('lastBackupAt', Date.now());
     $('backupBanner').classList.add('hidden');
@@ -2601,7 +2635,9 @@
 
   async function sendBackupWhatsApp() {
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
-    const json = JSON.stringify(backupPayload());
+    const payloadW = backupPayload();
+    const json = JSON.stringify(payloadW);
+    const sumW = backupSummary(payloadW, json.length);
     const tw = (en, af) => (window.I18N && window.I18N.lang === 'af' ? af : en);
     // Chrome only shares certain file types (not .json), so the shared copy is a .txt file.
     // Restore reads the contents, so the file ending does not matter.
@@ -2616,7 +2652,7 @@
         try {
           await navigator.share({ files: [file], title: 'Stapeliad Collector backup' });
           await backupDone();
-          showNotice(tw('Backup sent. On your other device, open WhatsApp › Message yourself and download the file. To restore it, tap Restore from a backup.', 'Rugsteun gestuur. Maak WhatsApp › Message yourself op jou ander toestel oop en laai die lêer af. Tik op Herstel uit \'n rugsteun om dit terug te sit.'));
+          showNotice(tw(`Backup sent: ${sumW.text}. On your other device, open WhatsApp › Message yourself, download the file with today’s date, then tap ♻️ Get my plants back. It should say the same number of photos.`, `Rugsteun gestuur: ${sumW.text}. Maak WhatsApp › Message yourself op jou ander toestel oop, laai die lêer met vandag se datum af en tik ♻️ Kry my plante terug. Dit moet dieselfde getal foto’s wys.`));
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') {
@@ -2649,10 +2685,16 @@
         return null;
       }
       const before = state.plants.length;
+      const inFile = backupSummary(Array.isArray(parsed) ? { plants: parsed } : parsed, text.length);
       await importPayload(text, 'backup.json');
       const total = state.plants.length;
-      showNotice(`Backup restored from ${file.name}. Plants were added or updated; nothing was deleted.`);
-      return { name: file.name, total, added: Math.max(0, total - before) };
+      const ids = new Set((Array.isArray(parsed) ? parsed : parsed.plants).map((p) => String(p && p.id)));
+      const kept = state.plants.filter((p) => ids.has(String(p.id))).reduce((s, p) => s + p.photos.length, 0);
+      let msg = L(`Backup restored from ${file.name}: ${inFile.text} in the file. Nothing was deleted.`, `Rugsteun herstel uit ${file.name}: ${inFile.text} in die lêer. Niks is geskrap nie.`);
+      if (inFile.plants && !inFile.photos) msg += ' ' + L('⚠ This file has NO photos in it. It may be an Excel/CSV table or an older backup. On the other phone, tap 💾 Back up now (or Send backup to WhatsApp) again and use the newest file.', '⚠ Hierdie lêer het GEEN foto’s nie. Dit is dalk ’n Excel/CSV-tabel of ’n ouer rugsteun. Tik op die ander foon weer 💾 Rugsteun nou (of Stuur rugsteun na WhatsApp) en gebruik die nuutste lêer.');
+      else if (kept < inFile.photos) msg += ' ' + L(`⚠ Only ${kept} of the ${inFile.photos} photos could be saved. The phone may be short of space: free some space and restore again.`, `⚠ Net ${kept} van die ${inFile.photos} foto’s kon gestoor word. Die foon het dalk te min spasie: maak plek en herstel weer.`);
+      showNotice(msg, Boolean(inFile.plants && (!inFile.photos || kept < inFile.photos)));
+      return { name: file.name, total, added: Math.max(0, total - before), photos: inFile.photos, kept, warn: inFile.plants && !inFile.photos ? 'none' : kept < inFile.photos ? 'short' : '' };
     } catch (err) {
       showNotice(`Could not restore that file: ${err.message}. Choose a stapeliad-collector-backup….json file.`);
       return null;
@@ -2691,6 +2733,12 @@
       $('moveDoneText').textContent = L(
         `${result.total} plant record${result.total === 1 ? ' is' : 's are'} now in the app on this device (${result.added} new). Nothing was deleted.`,
         `${result.total} plantrekord${result.total === 1 ? ' is' : 's is'} nou in die app op hierdie toestel (${result.added} nuut). Niks is uitgevee nie.`);
+      if (result.photos !== undefined) {
+        $('moveDoneText').textContent += ' ' + L(`📷 ${result.kept} of ${result.photos} photos restored.`, `📷 ${result.kept} van ${result.photos} foto’s herstel.`);
+        if (result.warn === 'none') $('moveDoneText').textContent += ' ' + L('⚠ That backup file has NO photos in it: it is probably a CSV table or an older backup. Make a new backup on the other phone and use the newest file.', '⚠ Daardie rugsteunlêer het GEEN foto’s nie: dit is waarskynlik ’n CSV-tabel of ’n ouer rugsteun. Maak ’n nuwe rugsteun op die ander foon en gebruik die nuutste lêer.');
+        if (/Android/i.test(navigator.userAgent || '') && !otherAndroidBrowser()) $('moveDoneText').textContent += ' ' + L('📱 Two Stapeliad icons on your phone now? Open each one: the old one says “OLD COPY”, so remove that one. Keep this one.', '📱 Nou twee Stapeliad-ikone op jou foon? Maak elkeen oop: die ou een sê “OU KOPIE”, verwyder daardie een. Hou hierdie een.');
+        if (result.warn === 'short') $('moveDoneText').textContent += ' ' + L('⚠ Not all photos could be saved. The phone may be short of space: free some space and restore again.', '⚠ Nie al die foto’s kon gestoor word nie. Die foon het dalk te min spasie: maak plek en herstel weer.');
+      }
     }
     moveShow(step);
     if (!dlg.open) dlg.showModal();
@@ -2780,14 +2828,16 @@
     if (/EdgA\//i.test(ua) || /Chrome\//i.test(ua)) return '';
     return L('another browser', '’n ander blaaier');
   }
-  function browserIntent(pkg, keepInstall) {
+  function browserIntent(pkg, keepInstall, getBack) {
     const u = new URL(location.href);
     u.hash = '';
     ['shared', 'inapp'].forEach((k) => u.searchParams.delete(k));
-    if (keepInstall) u.searchParams.set('install', '1');
+    ['install', 'getback'].forEach((k) => u.searchParams.delete(k));
+    if (getBack) u.searchParams.set('getback', '1');
+    else if (keepInstall) u.searchParams.set('install', '1');
     return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(`https://play.google.com/store/apps/details?id=${pkg}`)};end`;
   }
-  function checkBrowser() {
+  async function checkBrowser() {
     const name = otherAndroidBrowser();
     const scr = $('browserScreen');
     if (!name || !scr) return;
@@ -2798,8 +2848,25 @@
       `Jy het Stapeliad-versamelaar in <strong>${esc(name)}</strong> oopgemaak. Elke blaaier hou sy eie aparte kopie van die app, so plante wat hier gestoor is, wys nie in Chrome nie, en outomatiese rugsteun werk net in Chrome of Edge.`);
     $('bsChrome').href = browserIntent('com.android.chrome', !own);
     $('bsEdge').href = browserIntent('com.microsoft.emmx', !own);
+    $('bsTitle').textContent = L('Please open the app in Chrome', 'Maak asseblief die app in Chrome oop');
+    $('bsChrome').textContent = L('Open in Chrome', 'Maak oop in Chrome');
+    $('bsEdge').classList.remove('hidden');
+    $('bsMove').textContent = L('📲 Move my plants to Chrome', '📲 Skuif my plante na Chrome');
+    if (!own) $('bsWhy').innerHTML += ' ' + L('<br><br>🗑 <strong>This copy has no plants</strong>, so you can safely remove its icon after the app is in Chrome.', '<br><br>🗑 <strong>Hierdie kopie het geen plante nie</strong>, so jy kan sy ikoon veilig verwyder nadat die app in Chrome is.');
+    const moved = await loadMeta('movedOut', null);
+    if (moved && moved.at) {
+      $('bsTitle').textContent = L('⚠ This is the OLD copy', '⚠ Dit is die OU kopie');
+      $('bsWhy').innerHTML = L(
+        `Your plants were moved to Chrome on <strong>${esc(fmtDate(moved.at))}</strong> (${esc(String(moved.plants))} plants, ${esc(String(moved.photos))} photos). From now on, open Stapeliad Collector in <strong>Chrome</strong>.<br><br>🗑 You can remove <strong>this</strong> icon: press and hold it, then tap <strong>Remove</strong> or <strong>Uninstall</strong>. First check that your plants show in Chrome.`,
+        `Jou plante is op <strong>${esc(fmtDate(moved.at))}</strong> na Chrome geskuif (${esc(String(moved.plants))} plante, ${esc(String(moved.photos))} foto’s). Maak voortaan Stapeliad-versamelaar in <strong>Chrome</strong> oop.<br><br>🗑 Jy kan <strong>hierdie</strong> ikoon verwyder: druk en hou dit, en tik dan <strong>Verwyder</strong> of <strong>Deïnstalleer</strong>. Kyk eers dat jou plante in Chrome wys.`);
+      $('bsChrome').href = browserIntent('com.android.chrome', false);
+      $('bsChrome').textContent = L('Open my app in Chrome', 'Maak my app in Chrome oop');
+      $('bsEdge').classList.add('hidden');
+      $('bsMove').textContent = L('📲 Move my plants again (if I added more here)', '📲 Skuif my plante weer (as ek hier meer bygevoeg het)');
+      $('bsHasText').textContent = L('Added plants here after the move? Then move them again:', 'Plante hier bygevoeg ná die skuif? Skuif hulle dan weer:');
+    }
     $('bsHas').classList.toggle('hidden', !own);
-    $('bsHasText').textContent = L(
+    if (!(moved && moved.at)) $('bsHasText').textContent = L(
       `⚠ This browser already has ${own} plant record${own === 1 ? '' : 's'}. Move them to Chrome first, otherwise Chrome will start empty.`,
       `⚠ Hierdie blaaier het reeds ${own} plantrekord${own === 1 ? '' : 's'}. Skuif hulle eers na Chrome, anders begin Chrome leeg.`);
     scr.hidden = false;
@@ -2869,7 +2936,9 @@
     });
     window.addEventListener('appinstalled', () => renderInstallScreen('done'));
     $('shareAppBtn').addEventListener('click', shareAppLink);
-    if (new URLSearchParams(location.search).has('install')) openInstallScreen();
+    if (new URLSearchParams(location.search).has('getback')) {
+      setTimeout(() => { $('gbNote').classList.remove('hidden'); $('getFolder').classList.toggle('hidden', !folderSupported()); if (!$('getBackDialog').open) $('getBackDialog').showModal(); }, 600);
+    } else if (new URLSearchParams(location.search).has('install')) openInstallScreen();
   }
   async function shareAppLink() {
     const msg = L('🌵 Try the free *Stapeliad Collector* app — keep a record of your stapeliads with photos, flowering dates and notes. Works without internet.', '🌵 Probeer die gratis *Stapeliad-versamelaar*-app — hou rekord van jou stapeliads met foto’s, blomdatums en notas. Werk sonder internet.');
@@ -3165,6 +3234,7 @@
     const payload = backupPayload();
     const fileName = `stapeliad-collector-backup-${todayISO()}.json`;
     const json = JSON.stringify(payload);
+    const sumE = backupSummary(payload, json.length);
     let done = false;
     const onPhone = window.matchMedia?.('(pointer: coarse)').matches;
     if (onPhone && typeof File === 'function' && navigator.canShare) {
@@ -3189,8 +3259,8 @@
     $('backupBanner').classList.add('hidden');
     await renderLastBackup();
     showNotice(onPhone
-      ? 'Backup made. Keep a copy on your PC — see “How do I get my backup onto my PC?”.'
-      : `Backup saved as ${fileName}. Keep it somewhere safe, such as Documents › Stapeliad backups.`);
+      ? L(`Backup made: ${sumE.text}. Keep a copy on your PC or in Google Drive.`, `Rugsteun gemaak: ${sumE.text}. Hou ’n kopie op jou rekenaar of in Google Drive.`)
+      : L(`Backup saved as ${fileName}: ${sumE.text}. Keep it somewhere safe, such as Documents › Stapeliad backups.`, `Rugsteun gestoor as ${fileName}: ${sumE.text}. Hou dit veilig, soos in Documents › Stapeliad backups.`));
   }
 
   // ---------- Word (.docx) plant list, built offline ----------
@@ -4143,6 +4213,10 @@
       if (e.target === $('photoLightbox')) $('photoLightbox').close();
     });
 
+    $('quickThumbs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-zoom-working]');
+      if (b) openGallery(workingPhotos, Number(b.dataset.zoomWorking), $('scientificName').value || L('Specimen', 'Plant'), { kind: 'working' });
+    });
     // v1.7.5 quick photo buttons for a plant without a name
     $('unnamedCam').addEventListener('click', () => { switchDialogTab('photos'); $('photoLabel').value = 'General'; $('takePhotoBtn').click(); });
     $('unnamedGallery').addEventListener('click', () => { switchDialogTab('photos'); $('photoLabel').value = 'General'; $('photo').click(); });
@@ -4226,7 +4300,11 @@
       if (updated.unnamed && !(existing && existing.unnamed)) showToast(L('Saved. Find it under “Not yet named” and tap ✏️ Add the name when you know it.', 'Gestoor. Kry dit onder “Nog nie benoem nie” en tik ✏️ Voeg die naam by wanneer jy dit weet.'));
       else if (existing && existing.unnamed && !updated.unnamed) showToast(L(`Named: ${updated.scientificName}. It has moved to ${updated.genus}.`, `Benoem: ${updated.scientificName}. Dit is nou onder ${updated.genus}.`));
       else if (corrected) showCorrected(updated, corrected);
-      else if (!existing) showToast(state.advanced && updated.plantCode ? `Saved ${updated.scientificName} with plant code ${updated.plantCode}.` : `Saved ${updated.scientificName} to your collection.`);
+      else if (!existing) {
+        const np = updated.photos.length;
+        const ph = np ? L(` with ${np} photo${np === 1 ? '' : 's'}`, ` met ${np} foto${np === 1 ? '' : '’s'}`) : '';
+        showToast(state.advanced && updated.plantCode ? L(`✅ Saved ${updated.scientificName}${ph}. Plant code ${updated.plantCode}.`, `✅ ${updated.scientificName}${ph} gestoor. Plantkode ${updated.plantCode}.`) : L(`✅ Saved ${updated.scientificName}${ph}.`, `✅ ${updated.scientificName}${ph} gestoor.`));
+      }
     });
 
     $('deleteRecord').addEventListener('click', async () => {
@@ -4261,6 +4339,57 @@
       const id = $('recordId').value;
       if (id) openLabelDialog(id);
     });
+    // v1.7.9 guided safe copy / get back
+    document.querySelectorAll('[data-close-guide]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+    $('openSafe').addEventListener('click', () => {
+      const own = state.plants.filter((p) => !String(p.id).startsWith('demo-'));
+      const s = backupSummary({ plants: own });
+      $('safeLead').textContent = L(`Your copy will hold ${s.text}. Keep it outside the app, so your plants are safe if the phone is cleaned or the app is removed.`, `Jou kopie sal ${s.text} hou. Hou dit buite die app, sodat jou plante veilig is as die foon skoongemaak of die app verwyder word.`);
+      const sup = folderSupported();
+      $('safeFolder').classList.toggle('hidden', !sup);
+      if (state.backupDir) {
+        $('safeFolderTitle').textContent = L('In my backup folder (already on)', 'In my rugsteunvouer (reeds aan)');
+        $('safeFolderText').textContent = L(`Saves a copy now in “${state.backupDir.name}”. The app also does this by itself every day.`, `Stoor nou ’n kopie in “${state.backupDir.name}”. Die app doen dit ook self elke dag.`);
+      }
+      $('safeDialog').showModal();
+    });
+    $('safeFolder').addEventListener('click', async () => {
+      $('safeDialog').close();
+      if (state.backupDir) { if (await abWrite(state.backupDir, true)) showNotice(L('✅ Safe copy saved in your backup folder.', '✅ Veilige kopie in jou rugsteunvouer gestoor.')); }
+      else await abSetup();
+    });
+    $('safeWa').addEventListener('click', () => { $('safeDialog').close(); sendBackupWhatsApp(); });
+    $('safeFile').addEventListener('click', () => { $('safeDialog').close(); exportJSON(); });
+    const openGetBack = () => { $('getFolder').classList.toggle('hidden', !folderSupported()); $('getBackDialog').showModal(); };
+    $('openGetBack').addEventListener('click', openGetBack);
+    $('getFolder').addEventListener('click', () => { $('getBackDialog').close(); restoreFromFolder(); });
+    $('getFile').addEventListener('click', async () => {
+      $('getBackDialog').close();
+      const f = await pickBackupFile();
+      if (f) { const r = await restoreFromFile(f); if (r) openMove('done', r); }
+    });
+    $('camHelpOk').addEventListener('click', () => { $('camHelpDialog').close(); const go = camHelpThen; camHelpThen = null; if (go) go(); });
+    $('bigText').addEventListener('click', () => {
+      const on = !document.documentElement.classList.contains('big-text');
+      document.documentElement.classList.toggle('big-text', on);
+      $('bigText').setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem('stapeliad-big-text', on ? '1' : ''); } catch (_) { /* ignore */ }
+    });
+    {
+      const mt = $('moreTools');
+      try { if (localStorage.getItem('stapeliad-more-tools') === '1') mt.open = true; } catch (_) { /* ignore */ }
+      mt.addEventListener('toggle', () => { try { localStorage.setItem('stapeliad-more-tools', mt.open ? '1' : ''); } catch (_) { /* ignore */ } });
+    }
+
+    $('whatsNewOk').addEventListener('click', () => $('whatsNewDialog').close());
+    $('copyMyCode').addEventListener('click', async () => {
+      const c = state.license && state.license.code;
+      if (!c) return;
+      try { await navigator.clipboard.writeText(c); showToast(L('Code copied.', 'Kode gekopieer.')); }
+      catch (_) { const r = document.createRange(); r.selectNodeContents($('myCode')); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); showToast(L('Press and hold, then Copy.', 'Druk en hou, dan Kopieer.')); }
+    });
+    $('lostGetBack').addEventListener('click', () => { $('unlockDialog').close(); $('getFolder').classList.toggle('hidden', !folderSupported()); $('getBackDialog').showModal(); });
+
     $('ncWritten').addEventListener('click', async () => {
       const p = state.plants.find((x) => x.id === $('ncPlantId').value);
       $('nameCorrectedDialog').close();
@@ -4502,9 +4631,25 @@
     $('exportShare').addEventListener('click', exportShareList);
 
 
-    $('backupNow').addEventListener('click', exportJSON);
+    $('backupNow').addEventListener('click', () => $('openSafe').click());
     $('bsStay').addEventListener('click', () => { try { sessionStorage.setItem('stapeliad-stay-browser', '1'); } catch (_) { /* ignore */ } closeBrowserScreen(); });
-    $('bsMove').addEventListener('click', () => { closeBrowserScreen(); try { sessionStorage.setItem('stapeliad-stay-browser', '1'); } catch (_) { /* ignore */ } openMove('send'); });
+    $('bsMove').addEventListener('click', () => {
+      $('mcSaved').classList.add('hidden');
+      $('mcStep2').classList.add('mc-off');
+      $('mcOpen').href = browserIntent('com.android.chrome', false, true);
+      $('moveChromeDialog').showModal();
+    });
+    $('mcSave').addEventListener('click', async () => {
+      const payload = backupPayload();
+      const json = JSON.stringify(payload);
+      const s = backupSummary(payload, json.length);
+      downloadFile(`stapeliad-collector-backup-${todayISO()}.json`, json, 'application/json');
+      await backupDone();
+      await saveMeta('movedOut', { at: todayISO(), plants: s.plants, photos: s.photos });
+      $('mcSaved').textContent = L(`✅ Saved in Downloads: ${s.text}. Now do step 2.`, `✅ In Downloads gestoor: ${s.text}. Doen nou stap 2.`);
+      $('mcSaved').classList.remove('hidden');
+      $('mcStep2').classList.remove('mc-off');
+    });
     $('autoBackupSetup').addEventListener('click', abSetup);
     $('autoBackupNow').addEventListener('click', async () => {
       if (await abWrite(state.backupDir, true)) showToast(L('✅ Backup saved in your backup folder.', '✅ Rugsteun in jou rugsteunvouer gestoor.'));
@@ -4519,7 +4664,7 @@
       renderAutoBackup();
     });
     $('restoreFolder').addEventListener('click', restoreFromFolder);
-    $('restoreFirstBtn').addEventListener('click', restoreFromFolder);
+    $('restoreFirstBtn').addEventListener('click', () => { $('getFolder').classList.toggle('hidden', !folderSupported()); $('getBackDialog').showModal(); });
     $('backupEvery').addEventListener('change', async () => { await saveMeta('backupEvery', Number($('backupEvery').value)); await saveMeta('backupSnoozedAt', 0); });
     // save again when the collector leaves the app, if something changed since the last backup today
     document.addEventListener('visibilitychange', () => {
@@ -5263,6 +5408,17 @@
       acts.innerHTML = '';
     }
     acts.classList.toggle('hidden', !email);
+
+    // v2.0: lost code? ask the seller again
+    const wa = String(LIC.sellerWhatsApp || '').replace(/[^0-9]/g, '');
+    const ask = L(`Hi ${seller}, I paid for Stapeliad Collector but can’t find my unlock code. Please send it again. The name on my licence: `, `Hallo ${seller}, ek het vir Stapeliad-versamelaar betaal maar kan nie my ontsluitkode kry nie. Stuur dit asseblief weer. Die naam op my lisensie: `);
+    const btns = [];
+    if (wa) btns.push(`<a class="btn wa-btn" href="https://wa.me/${wa}?text=${encodeURIComponent(ask)}" target="_blank" rel="noopener">💬 ${esc(L(`Ask ${seller} on WhatsApp`, `Vra ${seller} op WhatsApp`))}</a>`);
+    if (email) btns.push(`<a class="btn secondary" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(L('Please send my Stapeliad Collector code again', 'Stuur asseblief my Stapeliad-versamelaar-kode weer'))}&body=${encodeURIComponent(ask)}">✉ ${esc(L('Ask by email', 'Vra per e-pos'))}</a>`);
+    $('lostAskText').textContent = btns.length
+      ? L(`${seller} can send your code again: it costs nothing.`, `${seller} kan jou kode weer stuur: dit kos niks.`)
+      : L(`Contact ${seller}, who can send your code again at no cost.`, `Kontak ${seller}, wat jou kode gratis weer kan stuur.`);
+    $('lostAskBtns').innerHTML = btns.join(' ');
   }
 
   function showLicensedPanel(fresh) {
@@ -5272,6 +5428,8 @@
       ? 'The demo label is gone from the app, your pot labels and your plant list. Your plants are not touched. Thank you for your support!'
       : 'This copy of Stapeliad Collector is fully licensed.';
     $('sampleChoice').classList.toggle('hidden', !(fresh && state.plants.some(isSample)));
+    $('myCode').textContent = state.license.code || '';
+    $('waMyCode').href = `https://wa.me/?text=${encodeURIComponent(L(`🔑 My Stapeliad Collector unlock code (licensed to ${state.license.name}):\n\n${state.license.code}\n\nTo unlock: open the app › Get full licence › paste this message.`, `🔑 My Stapeliad-versamelaar-ontsluitkode (gelisensieer aan ${state.license.name}):\n\n${state.license.code}\n\nOm te ontsluit: maak die app oop › Kry volle lisensie › plak hierdie boodskap.`))}`;
     $('unlockBuy').classList.add('hidden');
     $('unlockDone').classList.remove('hidden');
     $('doUnlock').classList.add('hidden');
@@ -5697,6 +5855,15 @@
     renderAutoBackup();
     openMove('done', res);
   }
+  function fillWhatsNew() {
+    const rows = [
+      ['📷', L('<strong>Add a plant</strong> now starts with the photo. The button says <b>✅ Save plant</b>. “Status” is now <b>Where is this plant?</b>, a bit lower down.', '<strong>Voeg ’n plant by</strong> begin nou met die foto. Die knoppie sê <b>✅ Stoor plant</b>. “Status” is nou <b>Waar is hierdie plant?</b>, ’n bietjie laer af.')],
+      ['💾', L('<strong>Backups:</strong> use <b>Save a safe copy</b> and <b>Get my plants back</b>. The old buttons are under <b>More backup options</b>.', '<strong>Rugsteun:</strong> gebruik <b>Stoor ’n veilige kopie</b> en <b>Kry my plante terug</b>. Die ou knoppies is onder <b>Meer rugsteunopsies</b>.')],
+      ['🧰', L('<strong>Excel and Word lists, plants for sale and help</strong> are under <b>More tools</b>.', '<strong>Excel- en Word-lyste, plante te koop en hulp</strong> is onder <b>Meer gereedskap</b>.')],
+      ['⚙️', L('<strong>Show advanced features</strong> is now just under <b>My plants</b>. <b>A+</b> at the top makes the text bigger.', '<strong>Wys gevorderde funksies</strong> is nou net onder <b>My plante</b>. <b>A+</b> bo-aan maak die teks groter.')]
+    ];
+    $('whatsNewBody').innerHTML = `<p class="gd-lead">${L('Your plants, photos and licence are all still here. A few things have a new place:', 'Jou plante, foto’s en lisensie is almal nog hier. ’n Paar dinge het ’n nuwe plek:')}</p><ul class="wn-list">${rows.map(([i, t]) => `<li><span>${i}</span><span>${t}</span></li>`).join('')}</ul>`;
+  }
   function renderAutoBackup() {
     const box = $('autoBackupBox');
     if (!box) return;
@@ -5889,6 +6056,15 @@
     renderAutoBackup();
     askToKeepData();
     checkBrowser();
+    // v2.0: show "What's new" once to people who already had plants
+    {
+      const seen = await loadMeta('whatsNewSeen', '');
+      const has = state.plants.some((p) => !String(p.id).startsWith('demo-'));
+      if (seen !== '2.0') {
+        await saveMeta('whatsNewSeen', '2.0');
+        if (has && !CFG.demo && !/[?&](getback|install|shared)=/.test(location.search)) setTimeout(() => { if (!document.querySelector('dialog[open]') && $('browserScreen').hidden) { fillWhatsNew(); $('whatsNewDialog').showModal(); } }, 900);
+      }
+    }
     await abDaily();
     await checkBackupReminder();
     if (!state.plants.length && !migrateDismissed && await legacyDbAvailable()) {

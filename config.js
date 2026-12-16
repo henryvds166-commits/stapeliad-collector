@@ -1,7 +1,7 @@
 window.APP_CONFIG = {
   brandName: 'STAPELIAD COLLECTOR',
   brandTag: 'MY STAPELIAD COLLECTION',
-  footerName: 'Stapeliad Collector v1.7.8',
+  footerName: 'Stapeliad Collector v2.0',
   footerNote: 'Offline-first IndexedDB · Zero tracking',
   dbName: 'stapeliads-research-explorer',
   dbVersion: 1,
@@ -20,7 +20,8 @@ window.APP_CONFIG = {
     accountType: 'Cheque',
     swift: 'ABSAZAJJ',   // SWIFT/BIC for international transfers
     reference: 'Your name and surname',
-    sendProofTo: 'henry.desto@gmail.com'   // an e-mail address gets a “Send proof of payment” button
+    sendProofTo: 'henry.desto@gmail.com',   // an e-mail address gets a “Send proof of payment” button
+    sellerWhatsApp: ''   // optional: your WhatsApp number in international form, e.g. '27821234567', for “Ask for my code again"
     // (The public key that checks unlock codes is in licence.js.)
   },
   contactEmail: 'henry.desto@gmail.com',   // shown under the Terms & Conditions
