@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
+  <meta name="app-build" content="2.0-r2">
   <title>Stapeliad Collector</title>
 </head>
 <body>
@@ -1408,5 +1409,12 @@
       <button type="button" id="isLater" class="is-later">Not now — just look around</button>
     </div>
   </div>
+<script>
+/* If the page and the program are from different versions, offer to finish the update (plants are kept). */
+(function () {
+  if (window.APP_BUILD === '2.0-r2') return;
+  setTimeout(function () { if (window.__showUpdateFix) window.__showUpdateFix(); }, 50);
+})();
+</script>
 </body>
 </html>

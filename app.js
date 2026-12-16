@@ -1,3 +1,35 @@
+// ---------- v2.0-r2: make sure the page and this program belong together ----------
+window.APP_BUILD = '2.0-r2';
+window.__showUpdateFix = function () {
+  if (document.getElementById('updateFixBar')) return;
+  const af = /(^|[?&])lang=af/.test(location.search) || (function () { try { return /af/.test(localStorage.getItem('stapeliad-lang') || ''); } catch (e) { return false; } })();
+  const bar = document.createElement('div');
+  bar.id = 'updateFixBar';
+  bar.setAttribute('role', 'alert');
+  bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#a3261b;color:#fff;padding:14px 16px;font:16px/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.3)';
+  bar.innerHTML = (af
+    ? '<strong>Die opdatering is nie klaar nie.</strong> Party knoppies werk dalk nie. Jou plante is veilig.<br>'
+    : '<strong>The update did not finish.</strong> Some buttons may not work. Your plants are safe.<br>') +
+    '<button type="button" id="updateFixBtn" style="margin-top:8px;padding:10px 18px;border-radius:10px;border:0;background:#fff;color:#a3261b;font-weight:800;font-size:16px;cursor:pointer">' +
+    (af ? '🔄 Voltooi die opdatering' : '🔄 Finish the update') + '</button>';
+  document.body.appendChild(bar);
+  document.getElementById('updateFixBtn').addEventListener('click', async function () {
+    this.disabled = true;
+    this.textContent = af ? 'Besig…' : 'Updating…';
+    try { const keys = await caches.keys(); await Promise.all(keys.filter((k) => !/inbox/.test(k)).map((k) => caches.delete(k))); } catch (e) { /* ignore */ }
+    try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.unregister())); } catch (e) { /* ignore */ }
+    const u = new URL(location.href); u.searchParams.set('fresh', String(Date.now()));
+    location.replace(u.href);
+  });
+};
+(function () {
+  const m = document.querySelector('meta[name="app-build"]');
+  if (!m || m.content !== window.APP_BUILD) {
+    if (document.body) window.__showUpdateFix();
+    else document.addEventListener('DOMContentLoaded', window.__showUpdateFix);
+  }
+})();
+
 (() => {
   'use strict';
 

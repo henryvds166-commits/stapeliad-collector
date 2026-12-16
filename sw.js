@@ -1,5 +1,5 @@
 const INBOX = 'stapeliad-collector-inbox'; // a file shared to the app from WhatsApp waits here
-const CACHE_NAME = 'stapeliad-collector-v2.0';
+const CACHE_NAME = 'stapeliad-collector-v2.0-r2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,10 +25,17 @@ const APP_SHELL = [
   './example-plant.js'
 ];
 
+// The first v2.0 upload could save a mix of old and new files, which froze every button.
+// A phone that still has those files takes this version at once (it cannot show "Reload to update").
+const BROKEN_CACHES = ['stapeliad-collector-v2.0', 'stapeliad-collector-v2.0-test'];
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
-  );
+  event.waitUntil((async () => {
+    // cache: 'reload' skips the browser's own short-term copy, so an update never saves a mix of old and new files
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' })));
+    const keys = await caches.keys();
+    if (keys.some((k) => BROKEN_CACHES.includes(k))) self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -66,6 +73,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (event.request.method !== 'GET') return;
+  if (event.request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 4000);
+        const resp = await fetch(event.request, { cache: 'no-cache', signal: ctl.signal });
+        clearTimeout(t);
+        if (resp && resp.ok && resp.type === 'basic') {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          return resp;
+        }
+        throw new Error('bad response');
+      } catch (_) {
+        return (await caches.match(event.request, { ignoreSearch: true })) || (await caches.match('./index.html')) || Response.error();
+      }
+    })());
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
