@@ -2676,11 +2676,12 @@ window.__showUpdateFix = function () {
     const shareName = fileName.replace(/\.json$/, '.txt');
     let file = null;
     try { file = new File([json], shareName, { type: 'text/plain' }); } catch (_) { file = null; }
-    if (file && navigator.canShare && navigator.share) {
+    const onPc = !window.matchMedia?.('(pointer: coarse)').matches;
+    if (file && navigator.canShare && navigator.share && !onPc) {
       let ok = false;
       try { ok = navigator.canShare({ files: [file] }); } catch (_) { ok = false; }
       if (ok) {
-        showNotice(tw('In the menu that opens, choose WhatsApp, then Message yourself, and send.', 'Kies in die lys wat oopmaak WhatsApp, dan Message yourself, en stuur.'));
+        showNotice(tw('In the menu that opens, choose WhatsApp (or WhatsApp Business), then the chat with your own name, and send.', 'Kies in die lys wat oopmaak WhatsApp (of WhatsApp Business), dan die klets met jou eie naam, en stuur.'));
         try {
           await navigator.share({ files: [file], title: 'Stapeliad Collector backup' });
           await backupDone();
@@ -2695,16 +2696,43 @@ window.__showUpdateFix = function () {
         }
       }
     }
-    // No share menu (most PCs): save the file, then open WhatsApp Web so it can be attached.
-    downloadFile(fileName, json, 'application/json');
+    // No share menu: save the file. On a PC the collector then picks their WhatsApp (app, Business or Web).
+    // .txt, not .json: phones have no app for .json files, so WhatsApp on the other phone could not open or share it
+    downloadFile(shareName, json, 'text/plain');
     await backupDone();
     const phone = window.matchMedia?.('(pointer: coarse)').matches;
-    if (!phone) window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+    if (!phone) { openWaPc(shareName, sumW.text); return; }
     showNotice(phone
-      ? tw(`Your backup (${fileName}) was saved to Downloads. Open WhatsApp › Message yourself, tap 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads gestoor. Maak WhatsApp › Message yourself oop, tik op 📎 › Document en kies die lêer.`)
-      : tw(`Your backup (${fileName}) is in Downloads. In WhatsApp, open Message yourself, click 📎 › Document and choose the file.`, `Jou rugsteun (${fileName}) is in Downloads. Maak in WhatsApp Message yourself oop, klik op 📎 › Document en kies die lêer.`));
+      ? tw(`Your backup (${shareName}) was saved to Downloads. Open WhatsApp › Message yourself, tap 📎 › Document and choose the file.`, `Jou rugsteun (${shareName}) is in Downloads gestoor. Maak WhatsApp › Message yourself oop, tik op 📎 › Document en kies die lêer.`)
+      : tw(`Your backup (${shareName}) is in Downloads. In WhatsApp, open Message yourself, click 📎 › Document and choose the file.`, `Jou rugsteun (${shareName}) is in Downloads. Maak in WhatsApp Message yourself oop, klik op 📎 › Document en kies die lêer.`));
   }
 
+
+  // v2.2: on a PC, the collector says which WhatsApp they use; the app remembers it for next time
+  const WA_PC_KEY = 'stapeliad-wa-pc';
+  function waPcChoice() { try { return localStorage.getItem(WA_PC_KEY) || ''; } catch (_) { return ''; } }
+  function waPcSteps(kind, fileName) {
+    const f = `<b>${esc(fileName)}</b>`;
+    if (kind === 'web') return L(`1. WhatsApp Web has opened in a new tab (link your phone if it asks). 2. Open the chat with your own name. 3. Click <b>📎</b> or <b>+</b> › <b>Document</b>. 4. Open <b>Downloads</b>, choose ${f} and send ➤.`, `1. WhatsApp Web het in ’n nuwe oortjie oopgemaak (koppel jou foon as dit vra). 2. Maak die klets met jou eie naam oop. 3. Klik <b>📎</b> of <b>+</b> › <b>Document</b>. 4. Maak <b>Downloads</b> oop, kies ${f} en stuur ➤.`);
+    const app = kind === 'business' ? 'WhatsApp Business' : 'WhatsApp';
+    return L(`1. Open the <b>${app}</b> app on this PC. 2. Open the chat with your own name (or a chat you keep for notes). 3. Click <b>📎</b> or <b>+</b> › <b>Document</b>. 4. Open <b>Downloads</b>, choose ${f} and send ➤. Tip: you can also drag the file from Downloads into the chat.`, `1. Maak die <b>${app}</b>-app op hierdie rekenaar oop. 2. Maak die klets met jou eie naam oop (of ’n klets vir notas). 3. Klik <b>📎</b> of <b>+</b> › <b>Document</b>. 4. Maak <b>Downloads</b> oop, kies ${f} en stuur ➤. Wenk: jy kan die lêer ook uit Downloads in die klets insleep.`);
+  }
+  let waPcFile = '';
+  function openWaPc(fileName, summary) {
+    waPcFile = fileName;
+    $('waPcLead').innerHTML = L(`✅ Your safe copy (${esc(summary)}) is saved in <b>Downloads</b> as <b>${esc(fileName)}</b>.`, `✅ Jou veilige kopie (${esc(summary)}) is in <b>Downloads</b> gestoor as <b>${esc(fileName)}</b>.`);
+    const last = waPcChoice();
+    document.querySelectorAll('[data-wapc]').forEach((b) => b.classList.toggle('gd-last', b.dataset.wapc === last));
+    $('waPcSteps').classList.add('hidden');
+    $('waPcDialog').showModal();
+  }
+  // A WhatsApp message link that respects the PC choice (wa.me itself also offers app or Web)
+  function waTextLink(text, phone) {
+    const p = String(phone || '').replace(/[^0-9]/g, '');
+    const pc = !window.matchMedia?.('(pointer: coarse)').matches;
+    if (pc && waPcChoice() === 'web') return `https://web.whatsapp.com/send?${p ? `phone=${p}&` : ''}text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
+  }
 
   // ---------- restore a backup file (used by the Restore button, the Move helper and WhatsApp Share) ----------
   async function restoreFromFile(file) {
@@ -2723,10 +2751,11 @@ window.__showUpdateFix = function () {
       const ids = new Set((Array.isArray(parsed) ? parsed : parsed.plants).map((p) => String(p && p.id)));
       const kept = state.plants.filter((p) => ids.has(String(p.id))).reduce((s, p) => s + p.photos.length, 0);
       let msg = L(`Backup restored from ${file.name}: ${inFile.text} in the file. Nothing was deleted.`, `Rugsteun herstel uit ${file.name}: ${inFile.text} in die lêer. Niks is geskrap nie.`);
-      if (inFile.plants && !inFile.photos) msg += ' ' + L('⚠ This file has NO photos in it. It may be an Excel/CSV table or an older backup. On the other phone, tap 💾 Back up now (or Send backup to WhatsApp) again and use the newest file.', '⚠ Hierdie lêer het GEEN foto’s nie. Dit is dalk ’n Excel/CSV-tabel of ’n ouer rugsteun. Tik op die ander foon weer 💾 Rugsteun nou (of Stuur rugsteun na WhatsApp) en gebruik die nuutste lêer.');
+      const isSafeCopy = !Array.isArray(parsed) && parsed && typeof parsed.format === 'string';
+      if (isSafeCopy && inFile.plants && !inFile.photos) msg += ' ' + L('⚠ This file has NO photos in it. It may be an Excel/CSV table or an older backup. On the other phone, tap 💾 Back up now (or Send backup to WhatsApp) again and use the newest file.', '⚠ Hierdie lêer het GEEN foto’s nie. Dit is dalk ’n Excel/CSV-tabel of ’n ouer rugsteun. Tik op die ander foon weer 💾 Rugsteun nou (of Stuur rugsteun na WhatsApp) en gebruik die nuutste lêer.');
       else if (kept < inFile.photos) msg += ' ' + L(`⚠ Only ${kept} of the ${inFile.photos} photos could be saved. The phone may be short of space: free some space and restore again.`, `⚠ Net ${kept} van die ${inFile.photos} foto’s kon gestoor word. Die foon het dalk te min spasie: maak plek en herstel weer.`);
       showNotice(msg, Boolean(inFile.plants && (!inFile.photos || kept < inFile.photos)));
-      return { name: file.name, total, added: Math.max(0, total - before), photos: inFile.photos, kept, warn: inFile.plants && !inFile.photos ? 'none' : kept < inFile.photos ? 'short' : '' };
+      return { name: file.name, total, added: Math.max(0, total - before), photos: inFile.photos, kept, warn: isSafeCopy && inFile.plants && !inFile.photos ? 'none' : kept < inFile.photos ? 'short' : '' };
     } catch (err) {
       showNotice(`Could not restore that file: ${err.message}. Choose a stapeliad-collector-backup….json file.`);
       return null;
@@ -2985,7 +3014,7 @@ window.__showUpdateFix = function () {
     if (navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
       try { await navigator.share({ title: 'Stapeliad Collector', text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
     }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    window.open(waTextLink(text), '_blank', 'noopener');
   }
 
 
@@ -4389,6 +4418,8 @@ window.__showUpdateFix = function () {
         $('safeFolderTitle').textContent = L('In my backup folder (already on)', 'In my rugsteunvouer (reeds aan)');
         $('safeFolderText').textContent = L(`Saves a copy now in “${state.backupDir.name}”. The app also does this by itself every day.`, `Stoor nou ’n kopie in “${state.backupDir.name}”. Die app doen dit ook self elke dag.`);
       }
+      if (!window.matchMedia?.('(pointer: coarse)').matches) $('safeWaText').innerHTML = L('The app saves the copy in <b>Downloads</b>, then you choose <b>WhatsApp</b>, <b>WhatsApp Business</b> or <b>WhatsApp Web</b> and it shows you the steps.', 'Die app stoor die kopie in <b>Downloads</b>, dan kies jy <b>WhatsApp</b>, <b>WhatsApp Business</b> of <b>WhatsApp Web</b> en dit wys jou die stappe.');
+      else $('safeWaText').innerHTML = L('1. Tap here. 2. Choose <b>WhatsApp</b> (or <b>WhatsApp Business</b>). 3. Choose the chat with your own name (<b>You</b> / <b>Message yourself</b>). 4. Tap send ➤.', '1. Tik hier. 2. Kies <b>WhatsApp</b> (of <b>WhatsApp Business</b>). 3. Kies die klets met jou eie naam (<b>You</b> / <b>Message yourself</b>). 4. Tik stuur ➤.');
       $('safeDialog').showModal();
     });
     $('safeFolder').addEventListener('click', async () => {
@@ -4398,7 +4429,10 @@ window.__showUpdateFix = function () {
     });
     $('safeWa').addEventListener('click', () => { $('safeDialog').close(); sendBackupWhatsApp(); });
     $('safeFile').addEventListener('click', () => { $('safeDialog').close(); exportJSON(); });
-    const openGetBack = () => { $('getFolder').classList.toggle('hidden', !folderSupported()); $('getBackDialog').showModal(); };
+    const openGetBack = () => {
+      $('getFolder').classList.toggle('hidden', !folderSupported());
+      $('getBackDialog').showModal();
+    };
     $('openGetBack').addEventListener('click', openGetBack);
     $('getFolder').addEventListener('click', () => { $('getBackDialog').close(); restoreFromFolder(); });
     $('getFile').addEventListener('click', async () => {
@@ -4420,6 +4454,15 @@ window.__showUpdateFix = function () {
     }
 
     $('whatsNewOk').addEventListener('click', () => $('whatsNewDialog').close());
+    document.querySelectorAll('[data-wapc]').forEach((b) => b.addEventListener('click', () => {
+      const kind = b.dataset.wapc;
+      try { localStorage.setItem(WA_PC_KEY, kind); } catch (_) { /* ignore */ }
+      document.querySelectorAll('[data-wapc]').forEach((x) => x.classList.toggle('gd-last', x === b));
+      if (kind === 'web') window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+      $('waPcSteps').innerHTML = waPcSteps(kind, waPcFile);
+      $('waPcSteps').classList.remove('hidden');
+      $('waPcSteps').scrollIntoView({ block: 'nearest' });
+    }));
     $('openWaImport').addEventListener('click', () => {
       const ua = navigator.userAgent || '';
       const android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -4429,7 +4472,7 @@ window.__showUpdateFix = function () {
       $('waImpPc').classList.toggle('hidden', android || ios);
       const sm = (id, en, af) => { const el = $(id).querySelector('small'); if (el) el.innerHTML = L(en, af); };
       sm('waImpShare', '1. In WhatsApp, <b>press and hold</b> the file. 2. Tap <b>Share</b> (↗). 3. Choose <b>Stapeliad Collector</b>. The app opens and shows the plants.', '1. Druk en <b>hou</b> die lêer in WhatsApp. 2. Tik <b>Deel</b> (↗). 3. Kies <b>Stapeliad Collector</b>. Die app maak oop en wys die plante.');
-      sm('waImpPhone', '1. In WhatsApp, tap the file so it <b>downloads</b> (⬇). 2. Come back here and tap <b>Choose the file</b> below. 3. Open <b>Downloads</b> (or <b>WhatsApp › Documents</b>) and tap the file.', '1. Tik die lêer in WhatsApp sodat dit <b>aflaai</b> (⬇). 2. Kom terug hierheen en tik <b>Kies die lêer</b> hieronder. 3. Maak <b>Downloads</b> (of <b>WhatsApp › Documents</b>) oop en tik die lêer.');
+      sm('waImpPhone', '1. In WhatsApp (or WhatsApp Business), <b>press and hold</b> the file until icons appear at the top (↪ and ⋮). 2. Tap <b>⋮ › Share</b> and choose <b>Stapeliad Collector</b>. Not in the list? 3. Come back here and tap <b>Choose the file</b>. Look under <b>Recent</b>, or open <b>☰ › Internal storage › Android › media › com.whatsapp</b> (WhatsApp Business: <b>com.whatsapp.w4b</b>) <b>› Media › WhatsApp Documents</b> and tap the newest <b>stapeliad-collector-backup</b> file.', '1. Druk en <b>hou</b> die lêer in WhatsApp (of WhatsApp Business) totdat ikone bo verskyn (↪ en ⋮). 2. Tik <b>⋮ › Deel</b> en kies <b>Stapeliad Collector</b>. Nie in die lys nie? 3. Kom terug hierheen en tik <b>Kies die lêer</b>. Kyk onder <b>Onlangs/Recent</b>, of maak <b>☰ › Internal storage › Android › media › com.whatsapp</b> (WhatsApp Business: <b>com.whatsapp.w4b</b>) <b>› Media › WhatsApp Documents</b> oop en tik die nuutste <b>stapeliad-collector-backup</b>-lêer.');
       sm('waImpIos', '1. In WhatsApp, tap the file, then <b>Share › Save to Files</b>. 2. Come back here, tap <b>Choose the file</b> and open <b>Files</b>.', '1. Tik die lêer in WhatsApp, dan <b>Deel › Save to Files</b>. 2. Kom terug hierheen, tik <b>Kies die lêer</b> en maak <b>Files</b> oop.');
       sm('waImpPc', '1. Click the file in WhatsApp so it saves to <b>Downloads</b>. 2. Click <b>Choose the file</b> below and pick it from Downloads.', '1. Klik die lêer in WhatsApp sodat dit in <b>Downloads</b> gestoor word. 2. Klik <b>Kies die lêer</b> hieronder en kies dit uit Downloads.');
       $('waImportDialog').showModal();
@@ -5363,7 +5406,7 @@ window.__showUpdateFix = function () {
   async function sendSaleWhatsApp() {
     const { text, count } = saleListText();
     if (!count) { showNotice(L('No plants are marked for sale yet.', 'Nog geen plante is as te koop gemerk nie.')); return; }
-    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const url = waTextLink(text);
     if (url.length <= 7000) {
       window.open(url, '_blank', 'noopener');
       showNotice(L('WhatsApp opens with your sale list ready. Choose a chat or group and tap send.', 'WhatsApp maak oop met jou verkooplys gereed. Kies ’n klets of groep en tik op stuur.'));
@@ -5372,7 +5415,7 @@ window.__showUpdateFix = function () {
     // Very long lists: copy the text, then open WhatsApp so it can be pasted.
     let copied = false;
     try { await navigator.clipboard.writeText(text); copied = true; } catch (_) { copied = false; }
-    window.open('https://wa.me/', '_blank', 'noopener');
+    window.open(!window.matchMedia?.('(pointer: coarse)').matches && waPcChoice() === 'web' ? 'https://web.whatsapp.com/' : 'https://wa.me/', '_blank', 'noopener');
     showNotice(copied
       ? L('Your sale list is long, so it was copied. In WhatsApp, open a chat or group, press and hold in the message box and tap Paste.', 'Jou verkooplys is lank, so dit is gekopieer. Maak in WhatsApp ’n klets of groep oop, druk en hou in die boodskapblokkie en tik op Paste/Plak.')
       : L('Your sale list is too long to send in one go. Use Export plants for sale (Word) and send the document instead.', 'Jou verkooplys is te lank om in een keer te stuur. Gebruik Voer plante te koop uit (Word) en stuur eerder die dokument.'));
@@ -5486,7 +5529,7 @@ window.__showUpdateFix = function () {
     const wa = String(LIC.sellerWhatsApp || '').replace(/[^0-9]/g, '');
     const ask = L(`Hi ${seller}, I paid for Stapeliad Collector but can’t find my unlock code. Please send it again. The name on my licence: `, `Hallo ${seller}, ek het vir Stapeliad-versamelaar betaal maar kan nie my ontsluitkode kry nie. Stuur dit asseblief weer. Die naam op my lisensie: `);
     const btns = [];
-    if (wa) btns.push(`<a class="btn wa-btn" href="https://wa.me/${wa}?text=${encodeURIComponent(ask)}" target="_blank" rel="noopener">💬 ${esc(L(`Ask ${seller} on WhatsApp`, `Vra ${seller} op WhatsApp`))}</a>`);
+    if (wa) btns.push(`<a class="btn wa-btn" href="${esc(waTextLink(ask, wa))}" target="_blank" rel="noopener">💬 ${esc(L(`Ask ${seller} on WhatsApp`, `Vra ${seller} op WhatsApp`))}</a>`);
     if (email) btns.push(`<a class="btn secondary" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(L('Please send my Stapeliad Collector code again', 'Stuur asseblief my Stapeliad-versamelaar-kode weer'))}&body=${encodeURIComponent(ask)}">✉ ${esc(L('Ask by email', 'Vra per e-pos'))}</a>`);
     $('lostAskText').textContent = btns.length
       ? L(`${seller} can send your code again: it costs nothing.`, `${seller} kan jou kode weer stuur: dit kos niks.`)
@@ -5502,7 +5545,7 @@ window.__showUpdateFix = function () {
       : 'This copy of Stapeliad Collector is fully licensed.';
     $('sampleChoice').classList.toggle('hidden', !(fresh && state.plants.some(isSample)));
     $('myCode').textContent = state.license.code || '';
-    $('waMyCode').href = `https://wa.me/?text=${encodeURIComponent(L(`🔑 My Stapeliad Collector unlock code (licensed to ${state.license.name}):\n\n${state.license.code}\n\nTo unlock: open the app › Get full licence › paste this message.`, `🔑 My Stapeliad-versamelaar-ontsluitkode (gelisensieer aan ${state.license.name}):\n\n${state.license.code}\n\nOm te ontsluit: maak die app oop › Kry volle lisensie › plak hierdie boodskap.`))}`;
+    $('waMyCode').href = waTextLink(L(`🔑 My Stapeliad Collector unlock code (licensed to ${state.license.name}):\n\n${state.license.code}\n\nTo unlock: open the app › Get full licence › paste this message.`, `🔑 My Stapeliad-versamelaar-ontsluitkode (gelisensieer aan ${state.license.name}):\n\n${state.license.code}\n\nOm te ontsluit: maak die app oop › Kry volle lisensie › plak hierdie boodskap.`));
     $('unlockBuy').classList.add('hidden');
     $('unlockDone').classList.remove('hidden');
     $('doUnlock').classList.add('hidden');

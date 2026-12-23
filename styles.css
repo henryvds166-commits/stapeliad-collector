@@ -1047,3 +1047,7 @@ a.big-action{display:flex;text-decoration:none;align-items:center}
 
 /* v2.2 import from WhatsApp */
 .import-btns{display:flex;flex-wrap:wrap;gap:8px;margin:.3rem 0 .4rem}
+
+/* v2.2 choose WhatsApp on a PC */
+.gd-tile.gd-last{border-color:#1f6b2e;background:#f4faf5}
+.gd-tile.gd-last strong::after{content:"  ✓";color:#1f6b2e}

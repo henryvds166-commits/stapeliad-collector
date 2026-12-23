@@ -1164,7 +1164,7 @@
     <span class="gd-ico">📁</span><span><strong id="safeFolderTitle">Automatically, every day</strong><small id="safeFolderText">Best choice. The app saves a copy by itself in a “Stapeliad backups” folder on this phone or PC. Choose Documents once, then tap Allow.</small></span>
   </button>
   <button type="button" class="gd-tile" id="safeWa">
-    <span class="gd-ico">💬</span><span><strong>WhatsApp to myself</strong><small>1. Tap here. 2. Choose <b>WhatsApp</b>. 3. Choose the chat with your own name (<b>You</b> / <b>Message yourself</b>). 4. Tap send ➤.</small></span>
+    <span class="gd-ico">💬</span><span><strong>WhatsApp to myself</strong><small id="safeWaText">1. Tap here. 2. Choose <b>WhatsApp</b> (or <b>WhatsApp Business</b>). 3. Choose the chat with your own name (<b>You</b> / <b>Message yourself</b>). 4. Tap send ➤.</small></span>
   </button>
   <button type="button" class="gd-tile" id="safeFile">
     <span class="gd-ico">☁️</span><span><strong>Google Drive, email or this device</strong><small>On a phone, choose <b>Drive</b> (or Gmail) in the menu that opens. On a PC the file goes to <b>Downloads</b>.</small></span>
@@ -1181,7 +1181,7 @@
     <span class="gd-ico">📁</span><span><strong>In my backup folder</strong><small>Choose <b>Documents</b> (or the “Stapeliad backups” folder). The app finds the newest copy by itself.</small></span>
   </button>
   <div class="gd-tile gd-static">
-    <span class="gd-ico">💬</span><span><strong>In WhatsApp</strong><small>1. Open WhatsApp and the chat with your own name. 2. Tap the newest file called <b>stapeliad-collector-backup</b> with the latest date, so it downloads. 3. Come back here and tap <b>Choose the file</b> below, then look in <b>Downloads</b> or <b>WhatsApp Documents</b>.</small></span>
+    <span class="gd-ico">💬</span><span><strong>In WhatsApp</strong><small id="gbWaText" data-i18n="gbWaText">1. Open the chat in WhatsApp (or WhatsApp Business) that has your newest <b>stapeliad-collector-backup</b> file. 2. <b>Press and hold</b> the file until icons appear at the top (↪ and ⋮), tap <b>⋮ › Share</b> and choose <b>Stapeliad Collector</b>. Not in the list? 3. Tap <b>Choose the file</b> below. Look under <b>Recent</b>, or open <b>☰ › Internal storage › Android › media › com.whatsapp</b> (WhatsApp Business: <b>com.whatsapp.w4b</b>) <b>› Media › WhatsApp Documents</b>.</small></span>
   </div>
   <div class="gd-tile gd-static">
     <span class="gd-ico">☁️</span><span><strong>In Google Drive, email or Downloads</strong><small>Tap <b>Choose the file</b> below and pick the newest <b>stapeliad-collector-backup</b> file.</small></span>
@@ -1202,7 +1202,7 @@
     <span class="gd-ico">⚡</span><span><strong>Quickest (Android, app installed)</strong><small>1. In WhatsApp, <b>press and hold</b> the file. 2. Tap <b>Share</b> (↗). 3. Choose <b>Stapeliad Collector</b>. The app opens and shows the plants.</small></span>
   </div>
   <div class="gd-tile gd-static" id="waImpPhone">
-    <span class="gd-ico">📱</span><span><strong>Any phone</strong><small>1. In WhatsApp, tap the file so it <b>downloads</b> (⬇). 2. Come back here and tap <b>Choose the file</b> below. 3. Open <b>Downloads</b> (or <b>WhatsApp › Documents</b>) and tap the file.</small></span>
+    <span class="gd-ico">📱</span><span><strong>Any phone</strong><small>1. In WhatsApp (or WhatsApp Business), <b>press and hold</b> the file until icons appear at the top (↪ and ⋮). 2. Tap <b>⋮ › Share</b> and choose <b>Stapeliad Collector</b>. Not in the list? 3. Come back here and tap <b>Choose the file</b>. Look under <b>Recent</b>, or open <b>☰ › Internal storage › Android › media › com.whatsapp</b> (WhatsApp Business: <b>com.whatsapp.w4b</b>) <b>› Media › WhatsApp Documents</b> and tap the newest <b>stapeliad-collector-backup</b> file.</small></span>
   </div>
   <div class="gd-tile gd-static hidden" id="waImpIos">
     <span class="gd-ico">🍏</span><span><strong>iPhone</strong><small>1. In WhatsApp, tap the file, then <b>Share › Save to Files</b>. 2. Come back here, tap <b>Choose the file</b> and open <b>Files</b>.</small></span>
@@ -1212,6 +1212,16 @@
   </div>
   <p class="gd-foot">You can check every plant before anything is saved. A 💾 safe copy is recognised by itself and restored with its photos and licence.</p>
   <button type="button" class="btn primary big-action" id="waImpChoose">📄 Choose the file</button>
+</dialog>
+
+<dialog id="waPcDialog" class="guide-dialog">
+  <div class="gd-head"><h3>💬 Send it with WhatsApp on this PC</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <p class="gd-lead" id="waPcLead"></p>
+  <p class="gd-q">Which WhatsApp do you use on this PC?</p>
+  <button type="button" class="gd-tile" data-wapc="business"><span class="gd-ico">💼</span><span><strong>WhatsApp Business</strong><small>The WhatsApp Business app on this PC.</small></span></button>
+  <button type="button" class="gd-tile" data-wapc="app"><span class="gd-ico">💬</span><span><strong>WhatsApp</strong><small>The normal WhatsApp app on this PC.</small></span></button>
+  <button type="button" class="gd-tile" data-wapc="web"><span class="gd-ico">🌐</span><span><strong>WhatsApp Web</strong><small>WhatsApp in the browser (web.whatsapp.com). It works for WhatsApp Business too.</small></span></button>
+  <div class="gd-note hidden" id="waPcSteps"></div>
 </dialog>
 
 <dialog id="moveChromeDialog" class="guide-dialog">
@@ -1316,7 +1326,7 @@
         <p class="move-small" data-i18n="moveGetFirst">First send the file from the device that has your plants (<b>Send my plants</b>).</p>
         <ol class="move-steps" data-dev="android-app">
           <li><span class="ms-n">1</span><div data-i18n="moveGA1">Open <b>WhatsApp</b> and tap <b>your own name</b> (<b>Message yourself</b>).</div></li>
-          <li><span class="ms-n">2</span><div data-i18n="moveGA2">Tap the backup file once so it downloads. Then <b>press and hold</b> it until it turns blue.</div></li>
+          <li><span class="ms-n">2</span><div data-i18n="moveGA2">Tap the backup file once so it downloads. Then <b>press and hold</b> it until icons appear at the top (↪ and ⋮).</div></li>
           <li><span class="ms-n">3</span><div data-i18n="moveGA3">Tap <b>Share</b> (the <b>↗</b> or <b>&lt;</b> sign at the top).</div></li>
           <li><span class="ms-n">4</span><div data-i18n="moveGA4">In the list, tap <b>Stapeliad Collector</b> (this app’s icon). Your plants come in by themselves — no searching for files.</div></li>
         </ol>
