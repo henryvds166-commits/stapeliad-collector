@@ -1,3 +1,20 @@
+# Stapeliad Collector — Version 2.2
+
+## What's new in v2.2
+- Import my plant list › 💬 From WhatsApp: simple steps for Android, iPhone and PC.
+- WhatsApp's Share menu now offers Stapeliad Collector for Excel (.xlsx) and CSV files too (Android, app installed from Chrome). The app opens the list import straight away.
+- A 💾 safe copy chosen in the list import, or shared from WhatsApp, is recognised and restored.
+
+# Stapeliad Collector — Version 2.1
+
+## What's new in v2.1 — macro looks from Henry's Classic Collection
+In **advanced features**, the camera's **Look** list has five new looks (brightness is still set automatically, and beginners keep getting *Natural*):
+- **🔬 Corona clarity** — sharper hairs, spots and rims on corona close-ups, true colour.
+- **🔬 Corona clarity — large or grainy photos** — the same, but sharpens only real edges and keeps smooth and blurred areas clean.
+- **🕷 Spiders and insects** — true colour, crisp hairs, opens up dark shots, light dark edge.
+- **💧 Dewdrops and water** — bright clean highlights and crisp edges for wet flowers and droplets.
+- **🌸 Soft dreamy flowers — for show, not for ID** — soft glow and airy pastel tones (changes the look, so not for records).
+
 # Stapeliad Collector — Version 2.0
 
 ## What's new in v2.0 (easier for beginners, same look)

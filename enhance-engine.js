@@ -233,6 +233,27 @@ const LOOKS = (() => {
     crisp: () => ({ p: { ...macro, Texture: 60, Clarity2012: 28, Dehaze: 18, Sharpness: 90 }, curve: CURVE }),
     rich: (label) => ({ p: { ...byLabel(label), Vibrance: 30, Saturation: 6, Contrast2012: 28, Blacks2012: -35, Dehaze: 25 }, curve: [[0, 0], [64, 56], [128, 126], [192, 198], [255, 255]] }),
     dark: (label) => ({ p: { ...byLabel(label), Contrast2012: 25, Blacks2012: -35, PostCropVignetteAmount: -25, PostCropVignetteMidpoint: 38, PostCropVignetteFeather: 70 }, curve: CURVE }),
+    // v2.1: macro looks from Henry's Classic Collection (brightness is still set automatically)
+    corona: () => ({ p: { Contrast2012: 12, Highlights2012: -20, Shadows2012: 15, Whites2012: 5, Blacks2012: -12,
+      Texture: 40, Clarity2012: 22, Dehaze: 8, Sharpness: 80, SharpenRadius: 1.1, SharpenDetail: 30, SharpenEdgeMasking: 25,
+      LuminanceSmoothing: 12, ColorNoiseReduction: 25 }, curve: CURVE }),
+    coronaClean: () => ({ p: { Contrast2012: 12, Highlights2012: -20, Shadows2012: 15, Whites2012: 5, Blacks2012: -12,
+      Texture: 30, Clarity2012: 20, Dehaze: 8, Sharpness: 70, SharpenRadius: 1.0, SharpenDetail: 20, SharpenEdgeMasking: 65,
+      LuminanceSmoothing: 28, ColorNoiseReduction: 30 }, curve: CURVE }),
+    insects: () => ({ p: { Contrast2012: 20, Highlights2012: -25, Shadows2012: 35, Whites2012: 25, Blacks2012: -15,
+      Texture: 55, Clarity2012: 25, Dehaze: 10, Vibrance: 12, Sharpness: 85, SharpenRadius: 1.0, SharpenDetail: 50, SharpenEdgeMasking: 45,
+      LuminanceSmoothing: 15, ColorNoiseReduction: 30, PostCropVignetteAmount: -20, PostCropVignetteMidpoint: 35, PostCropVignetteFeather: 75 },
+      curve: [[0, 0], [48, 44], [128, 136], [200, 214], [255, 255]] }),
+    dew: () => ({ p: { Contrast2012: 28, Highlights2012: -45, Shadows2012: 8, Whites2012: 20, Blacks2012: -38,
+      Texture: 35, Clarity2012: 30, Dehaze: 20, Vibrance: 22, Sharpness: 80, SharpenRadius: 0.8, SharpenDetail: 40, SharpenEdgeMasking: 50,
+      LuminanceSmoothing: 12, ColorNoiseReduction: 25, PostCropVignetteAmount: -15, PostCropVignetteMidpoint: 35, PostCropVignetteFeather: 75 },
+      curve: [[0, 0], [56, 46], [128, 128], [200, 214], [255, 255]] }),
+    soft: () => ({ p: { Contrast2012: -4, Highlights2012: -40, Shadows2012: 25, Whites2012: -5, Blacks2012: -6,
+      Texture: 10, Clarity2012: -12, Dehaze: 4, Vibrance: 20, Saturation: 0,
+      ColorGradeHighlightHue: 20, ColorGradeHighlightSat: 8, ColorGradeShadowHue: 300, ColorGradeShadowSat: 4, ColorGradeBlending: 70,
+      Sharpness: 45, SharpenRadius: 1.0, SharpenDetail: 25, SharpenEdgeMasking: 60, LuminanceSmoothing: 15, ColorNoiseReduction: 25,
+      PostCropVignetteAmount: 15, PostCropVignetteMidpoint: 30, PostCropVignetteFeather: 90 },
+      curve: [[0, 12], [64, 66], [128, 132], [192, 196], [255, 250]] }),
     green: () => ({ p: {"Contrast2012": 28.0, "Highlights2012": -80.0, "Shadows2012": 5.0, "Whites2012": -25.0, "Blacks2012": -42.0, "Texture": 35.0, "Clarity2012": 25.0, "Dehaze": 45.0, "Vibrance": 35.0, "Saturation": 5.0, "HueAdjustmentBlue": -35.0, "HueAdjustmentAqua": -25.0, "HueAdjustmentPurple": -40.0, "HueAdjustmentMagenta": -15.0, "SaturationAdjustmentBlue": -30.0, "SaturationAdjustmentPurple": -50.0, "SaturationAdjustmentMagenta": -35.0, "SaturationAdjustmentAqua": 10.0, "SaturationAdjustmentGreen": 20.0, "HueAdjustmentGreen": -5.0, "LuminanceAdjustmentGreen": -10.0, "SaturationAdjustmentRed": 10.0, "SaturationAdjustmentOrange": 12.0, "LuminanceAdjustmentOrange": -8.0, "ShadowTint": -12.0, "ColorGradeMidtoneHue": 110.0, "ColorGradeMidtoneSat": 6.0, "ColorGradeShadowHue": 150.0, "ColorGradeShadowSat": 6.0, "ColorGradeBlending": 60.0, "Sharpness": 70.0, "SharpenRadius": 0.8, "SharpenDetail": 35.0, "SharpenEdgeMasking": 55.0, "LuminanceSmoothing": 10.0, "ColorNoiseReduction": 25.0}, curve: [[0, 0], [64, 56], [128, 126], [192, 198], [255, 255]] })
   };
   return styles;

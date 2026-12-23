@@ -39,7 +39,16 @@
             "text/plain",
             ".txt",
             "application/json",
-            ".json"
+            ".json",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".xlsx",
+            "application/vnd.ms-excel",
+            ".xls",
+            "text/csv",
+            ".csv",
+            "text/comma-separated-values",
+            "application/csv",
+            "application/octet-stream"
           ]
         }
       ]

@@ -1,5 +1,5 @@
 // ---------- v2.0-r2: make sure the page and this program belong together ----------
-window.APP_BUILD = '2.0-r3';
+window.APP_BUILD = '2.2';
 window.__showUpdateFix = function () {
   if (document.getElementById('updateFixBar')) return;
   const af = /(^|[?&])lang=af/.test(location.search) || (function () { try { return /af/.test(localStorage.getItem('stapeliad-lang') || ''); } catch (e) { return false; } })();
@@ -1609,7 +1609,7 @@ window.__showUpdateFix = function () {
     const s = JSON.parse(localStorage.getItem(ENH_KEY) || 'null');
     if (s && typeof s === 'object') {
       if (typeof s.on === 'boolean') enh.on = s.on;
-      if (['auto', 'crisp', 'rich', 'dark', 'green'].includes(s.style)) enh.style = s.style;
+      if (['auto', 'crisp', 'corona', 'coronaClean', 'insects', 'dew', 'rich', 'dark', 'soft', 'green'].includes(s.style)) enh.style = s.style;
       if (Number.isFinite(s.amount)) enh.amount = Math.max(0, Math.min(100, s.amount));
     }
   } catch (_) { /* storage blocked */ }
@@ -2815,16 +2815,15 @@ window.__showUpdateFix = function () {
       const resp = await cache.match(key);
       if (resp) {
         const name = decodeURIComponent(resp.headers.get('X-File-Name') || 'backup.txt');
-        file = new File([await resp.blob()], name, { type: 'text/plain' });
+        file = new File([await resp.blob()], name, { type: resp.headers.get('X-File-Type') || 'text/plain' });
         await cache.delete(key);
       }
     } catch (_) { file = null; }
     if (!file) {
-      showNotice(L('No backup file came through. In WhatsApp, press and hold the backup file, tap Share and choose this app again.', 'Geen rugsteunlêer het deurgekom nie. Druk en hou die rugsteunlêer in WhatsApp, tik op Deel en kies weer hierdie app.'), true);
+      showNotice(L('No file came through. In WhatsApp, press and hold the file, tap Share and choose this app again.', 'Geen lêer het deurgekom nie. Druk en hou die lêer in WhatsApp, tik op Deel en kies weer hierdie app.'), true);
       return;
     }
-    const res = await restoreFromFile(file);
-    if (res) openMove('done', res);
+    await openAnyImport(file, true);
   }
   function wireMove() {
     document.addEventListener('click', (e) => {
@@ -4421,6 +4420,21 @@ window.__showUpdateFix = function () {
     }
 
     $('whatsNewOk').addEventListener('click', () => $('whatsNewDialog').close());
+    $('openWaImport').addEventListener('click', () => {
+      const ua = navigator.userAgent || '';
+      const android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      $('waImpShare').classList.toggle('hidden', !android);
+      $('waImpPhone').classList.toggle('hidden', !android && !ios ? true : ios);
+      $('waImpIos').classList.toggle('hidden', !ios);
+      $('waImpPc').classList.toggle('hidden', android || ios);
+      const sm = (id, en, af) => { const el = $(id).querySelector('small'); if (el) el.innerHTML = L(en, af); };
+      sm('waImpShare', '1. In WhatsApp, <b>press and hold</b> the file. 2. Tap <b>Share</b> (↗). 3. Choose <b>Stapeliad Collector</b>. The app opens and shows the plants.', '1. Druk en <b>hou</b> die lêer in WhatsApp. 2. Tik <b>Deel</b> (↗). 3. Kies <b>Stapeliad Collector</b>. Die app maak oop en wys die plante.');
+      sm('waImpPhone', '1. In WhatsApp, tap the file so it <b>downloads</b> (⬇). 2. Come back here and tap <b>Choose the file</b> below. 3. Open <b>Downloads</b> (or <b>WhatsApp › Documents</b>) and tap the file.', '1. Tik die lêer in WhatsApp sodat dit <b>aflaai</b> (⬇). 2. Kom terug hierheen en tik <b>Kies die lêer</b> hieronder. 3. Maak <b>Downloads</b> (of <b>WhatsApp › Documents</b>) oop en tik die lêer.');
+      sm('waImpIos', '1. In WhatsApp, tap the file, then <b>Share › Save to Files</b>. 2. Come back here, tap <b>Choose the file</b> and open <b>Files</b>.', '1. Tik die lêer in WhatsApp, dan <b>Deel › Save to Files</b>. 2. Kom terug hierheen, tik <b>Kies die lêer</b> en maak <b>Files</b> oop.');
+      sm('waImpPc', '1. Click the file in WhatsApp so it saves to <b>Downloads</b>. 2. Click <b>Choose the file</b> below and pick it from Downloads.', '1. Klik die lêer in WhatsApp sodat dit in <b>Downloads</b> gestoor word. 2. Klik <b>Kies die lêer</b> hieronder en kies dit uit Downloads.');
+      $('waImportDialog').showModal();
+    });
+    $('waImpChoose').addEventListener('click', () => { $('waImportDialog').close(); $('listFile').click(); });
     $('copyMyCode').addEventListener('click', async () => {
       const c = state.license && state.license.code;
       if (!c) return;
@@ -5077,6 +5091,26 @@ window.__showUpdateFix = function () {
     $('doList').textContent = L(`Add ${n} plant${n === 1 ? '' : 's'}`, `Voeg ${n} ${n === 1 ? 'plant' : 'plante'} by`);
     $('doList').disabled = n === 0;
   }
+  // v2.2: a safe copy chosen (or shared from WhatsApp) here is recognised and restored instead
+  async function looksLikeBackup(file) {
+    try {
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      if (head[0] === 0x50 && head[1] === 0x4b) return false;   // Excel (.xlsx)
+      const start = (await file.slice(0, 4000).text()).replace(/^\uFEFF/, '').trimStart();
+      if (start[0] !== '{' && start[0] !== '[') return false;
+      return /"plants"\s*:|"scientificName"\s*:|stapeliads-offline-explorer/.test(start) || /^\[\s*\{/.test(start);
+    } catch (_) { return false; }
+  }
+  async function openAnyImport(file, fromWhatsApp) {
+    if (!file) return;
+    if (await looksLikeBackup(file)) {
+      const res = await restoreFromFile(file);
+      if (res) openMove('done', res);
+      return;
+    }
+    if (fromWhatsApp) showToast(L(`📥 Opened “${file.name}” from WhatsApp.`, `📥 “${file.name}” uit WhatsApp oopgemaak.`));
+    await openListFile(file);
+  }
   async function openListFile(file) {
     if (!file) return;
     clearThumbs();
@@ -5179,7 +5213,7 @@ window.__showUpdateFix = function () {
   }
   document.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.id === 'listFile') { openListFile(t.files && t.files[0]); t.value = ''; return; }
+    if (t.id === 'listFile') { openAnyImport(t.files && t.files[0]); t.value = ''; return; }
     if (t.id === 'listSheet') {
       listState.sheetIdx = Number(t.value);
       clearThumbs();
@@ -5979,7 +6013,7 @@ window.__showUpdateFix = function () {
   async function init() {
     $('brandName').textContent = CFG.brandName || 'STAPELIAD COLLECTOR';
     $('brandTag').textContent = CFG.brandTag || 'MY STAPELIAD COLLECTION';
-    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v1.6.9';
+    $('footerName').textContent = CFG.footerName || 'Stapeliad Collector v2.2';
     $('footerNote').textContent = CFG.footerNote || 'Offline-first IndexedDB';
 
     updateConnectionStatus();

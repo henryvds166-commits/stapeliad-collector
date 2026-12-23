@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
-  <meta name="app-build" content="2.0-r3">
+  <meta name="app-build" content="2.2">
   <title>Stapeliad Collector</title>
 </head>
 <body>
@@ -285,7 +285,10 @@
       <div>
         <h3>Import my plant list</h3>
         <p>Already keep your plants in Excel? Choose the file and the app adds them for you. You can check every plant before anything is saved.</p>
-        <label class="btn secondary filebutton">📥 Choose Excel or CSV file<input id="listFile" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+        <div class="import-btns">
+          <label class="btn secondary filebutton">📥 Choose Excel or CSV file<input id="listFile" type="file" accept=".xlsx,.csv,.txt,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/json,text/plain"></label>
+          <button type="button" class="btn secondary" id="openWaImport">💬 From WhatsApp</button>
+        </div>
         <small class="field-hint">Works with Excel (.xlsx) and CSV files. Put each plant on its own row, with headings such as Name, Number, Colour and Locality in the first row.</small>
       </div>
     </article>
@@ -957,8 +960,13 @@
         <select id="camStyle">
           <option value="auto">Natural (recommended)</option>
           <option value="crisp">Extra crisp detail</option>
+          <option value="corona">🔬 Corona clarity</option>
+          <option value="coronaClean">🔬 Corona clarity — large or grainy photos</option>
+          <option value="insects">🕷 Spiders and insects</option>
+          <option value="dew">💧 Dewdrops and water</option>
           <option value="rich">Rich colour</option>
           <option value="dark">Dark background</option>
+          <option value="soft">🌸 Soft dreamy flowers — for show, not for ID</option>
           <option value="green">Green fix — display only, not for ID</option>
         </select>
       </label>
@@ -1187,6 +1195,25 @@
   <button type="button" class="btn primary big-action" id="whatsNewOk">OK, got it</button>
 </dialog>
 
+<dialog id="waImportDialog" class="guide-dialog">
+  <div class="gd-head"><h3>💬 Import a list from WhatsApp</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
+  <p class="gd-lead">Someone sent you an Excel or CSV plant list (or a 💾 safe copy) on WhatsApp? Here is how to get it into the app.</p>
+  <div class="gd-tile gd-static" id="waImpShare">
+    <span class="gd-ico">⚡</span><span><strong>Quickest (Android, app installed)</strong><small>1. In WhatsApp, <b>press and hold</b> the file. 2. Tap <b>Share</b> (↗). 3. Choose <b>Stapeliad Collector</b>. The app opens and shows the plants.</small></span>
+  </div>
+  <div class="gd-tile gd-static" id="waImpPhone">
+    <span class="gd-ico">📱</span><span><strong>Any phone</strong><small>1. In WhatsApp, tap the file so it <b>downloads</b> (⬇). 2. Come back here and tap <b>Choose the file</b> below. 3. Open <b>Downloads</b> (or <b>WhatsApp › Documents</b>) and tap the file.</small></span>
+  </div>
+  <div class="gd-tile gd-static hidden" id="waImpIos">
+    <span class="gd-ico">🍏</span><span><strong>iPhone</strong><small>1. In WhatsApp, tap the file, then <b>Share › Save to Files</b>. 2. Come back here, tap <b>Choose the file</b> and open <b>Files</b>.</small></span>
+  </div>
+  <div class="gd-tile gd-static hidden" id="waImpPc">
+    <span class="gd-ico">💻</span><span><strong>On a PC (WhatsApp Desktop or Web)</strong><small>1. Click the file in WhatsApp so it saves to <b>Downloads</b>. 2. Click <b>Choose the file</b> below and pick it from Downloads.</small></span>
+  </div>
+  <p class="gd-foot">You can check every plant before anything is saved. A 💾 safe copy is recognised by itself and restored with its photos and licence.</p>
+  <button type="button" class="btn primary big-action" id="waImpChoose">📄 Choose the file</button>
+</dialog>
+
 <dialog id="moveChromeDialog" class="guide-dialog">
   <div class="gd-head"><h3>📲 Move my plants to Chrome</h3><button type="button" class="iconbtn" data-close-guide aria-label="Close">×</button></div>
   <p class="gd-lead">Two easy steps on this same phone. Nothing is deleted here.</p>
@@ -1413,7 +1440,7 @@
 <script>
 /* If the page and the program are from different versions, offer to finish the update (plants are kept). */
 (function () {
-  if (window.APP_BUILD === '2.0-r3') return;
+  if (window.APP_BUILD === '2.2') return;
   setTimeout(function () { if (window.__showUpdateFix) window.__showUpdateFix(); }, 50);
 })();
 </script>

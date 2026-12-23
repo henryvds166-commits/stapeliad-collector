@@ -1,5 +1,5 @@
 const INBOX = 'stapeliad-collector-inbox'; // a file shared to the app from WhatsApp waits here
-const CACHE_NAME = 'stapeliad-collector-v2.0-r3';
+const CACHE_NAME = 'stapeliad-collector-v2.2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
         if (file) {
           const cache = await caches.open(INBOX);
           await cache.put(new URL('./shared-backup', self.registration.scope).href,
-            new Response(file, { headers: { 'X-File-Name': encodeURIComponent(file.name || 'backup.txt') } }));
+            new Response(file, { headers: { 'X-File-Name': encodeURIComponent(file.name || 'backup.txt'), 'X-File-Type': file.type || '' } }));
           ok = true;
         }
       } catch (_) { ok = false; }

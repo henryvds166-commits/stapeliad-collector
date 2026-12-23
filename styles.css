@@ -1044,3 +1044,6 @@ a.big-action{display:flex;text-decoration:none;align-items:center}
 .bs-trust li::before{content:"✓";position:absolute;left:2px;top:0;color:#1f6b2e;font-weight:900}
 .bs-edge{display:block;text-align:center;font-size:.92rem}
 .bs-hero>img:first-child{object-position:center 78%}
+
+/* v2.2 import from WhatsApp */
+.import-btns{display:flex;flex-wrap:wrap;gap:8px;margin:.3rem 0 .4rem}
