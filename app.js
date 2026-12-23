@@ -267,7 +267,7 @@ window.__showUpdateFix = function () {
     p.family = str(p.family) || 'Apocynaceae';
     ['author', 'acceptedName', 'siNumber', 'fieldNumber', 'tagNumber', 'propagationType', 'rootstock',
       'dormancy', 'floweringSeason', 'acquiredDate', 'acquiredFrom', 'locality', 'gps', 'colourForm', 'notes',
-      'plantCode', 'codeName', 'labelPrintedName', 'labelPrintedCode', 'labelPrintedAt', 'labelHow',
+      'plantCode', 'codeName', 'labelPrintedName', 'labelPrintedCode', 'labelPrintedAt', 'labelHow', 'listPhotoId',
       'lossDate', 'lossCause', 'lossNotes', 'permitNumber', 'sourceLegality', 'citesAppendix',
       // legacy v1.1 pollination fields are preserved in JSON backups but no longer shown
       'pollinatedWith', 'podSetDate', 'seedHarvestDate'
@@ -3438,8 +3438,31 @@ window.__showUpdateFix = function () {
       img.src = dataUrl;
     });
   }
+  // v2.2: the collector can choose the photo for the Word list (or "no photo"); otherwise a flower-face photo, else the first
   function bestPhoto(p) {
-    return p.photos.find((ph) => ph.label === 'Flower face') || p.photos[0] || null;
+    if (p.listPhotoId === 'none') return null;
+    const chosen = p.listPhotoId && p.photos.find((ph) => ph.id === p.listPhotoId);
+    return chosen || p.photos.find((ph) => ph.label === 'Flower face') || p.photos[0] || null;
+  }
+  const sortForList = (list) => [...list].sort((a, b) => (b.genus === UNNAMED_GENUS) - (a.genus === UNNAMED_GENUS) || (a.genus || '').localeCompare(b.genus || '') || a.scientificName.localeCompare(b.scientificName) || String(a.colourForm || '').localeCompare(String(b.colourForm || '')));
+  let wpList = [];
+  const wpPick = new Map();
+  function openWordPhotoChooser(list) {
+    wpList = list;
+    wpPick.clear();
+    const withPh = sortForList(list).filter((p) => p.photos.length);
+    if (!withPh.length) { exportPhotoList(list); return; }
+    $('wpList').innerHTML = withPh.map((p) => {
+      const cur = bestPhoto(p);
+      const sel = cur ? cur.id : 'none';
+      wpPick.set(p.id, sel);
+      const thumbs = p.photos.map((ph, k) => `<button type="button" class="wp-ph${ph.id === sel ? ' on' : ''}" data-wp-plant="${esc(p.id)}" data-wp-photo="${esc(ph.id)}" aria-pressed="${ph.id === sel}" aria-label="${esc(L(`Photo ${k + 1}`, `Foto ${k + 1}`))}"><img src="${thumbSrc(ph)}" alt="" loading="lazy"></button>`).join('');
+      const none = `<button type="button" class="wp-ph wp-none${sel === 'none' ? ' on' : ''}" data-wp-plant="${esc(p.id)}" data-wp-photo="none" aria-pressed="${sel === 'none'}">${esc(L('No photo', 'Geen foto'))}</button>`;
+      return `<div class="wp-row"><div class="wp-name"><strong>${esc(showName(p))}</strong>${p.colourForm ? `<small>${esc(window.t ? window.t(p.colourForm) : p.colourForm)}</small>` : ''}</div><div class="wp-strip">${thumbs}${none}</div></div>`;
+    }).join('');
+    const without = list.length - withPh.length;
+    $('wpNote').textContent = without ? L(`${without} plant${without === 1 ? '' : 's'} without a photo will be listed without one.`, `${without} plant${without === 1 ? '' : 'e'} sonder ’n foto sal sonder een gelys word.`) : '';
+    $('wordPhotoDialog').showModal();
   }
   async function exportPhotoList(list) {
     const af = isAf();
@@ -3524,7 +3547,7 @@ window.__showUpdateFix = function () {
     if ($('shareWithPhotos').checked) {
       const listP = state.plants.filter((p) => (collectionOnly ? isPot(p) : p.status !== 'deceased'));
       if (!listP.length) { showNotice(collectionOnly ? 'No plants in your collection yet — nothing to export.' : 'No plants to export.'); return; }
-      exportPhotoList(listP);
+      openWordPhotoChooser(listP);
       return;
     }
     const list = state.plants.filter((p) => !p.unnamed && (collectionOnly ? isPot(p) : p.status !== 'deceased'));
@@ -4454,6 +4477,32 @@ window.__showUpdateFix = function () {
     }
 
     $('whatsNewOk').addEventListener('click', () => $('whatsNewDialog').close());
+    $('wpList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wp-photo]');
+      if (!b) return;
+      wpPick.set(b.dataset.wpPlant, b.dataset.wpPhoto);
+      b.closest('.wp-strip').querySelectorAll('[data-wp-photo]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    });
+    $('wpFlowerAll').addEventListener('click', () => {
+      document.querySelectorAll('#wpList .wp-strip').forEach((strip) => {
+        const first = strip.querySelector('[data-wp-photo]');
+        const p = first && state.plants.find((x) => x.id === first.dataset.wpPlant);
+        if (!p) return;
+        const ph = p.photos.find((x) => x.label === 'Flower face') || p.photos[0];
+        wpPick.set(p.id, ph.id);
+        strip.querySelectorAll('[data-wp-photo]').forEach((x) => { const on = x.dataset.wpPhoto === ph.id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      });
+    });
+    $('wpMake').addEventListener('click', async () => {
+      const changed = [];
+      wpPick.forEach((photoId, plantId) => {
+        const p = state.plants.find((x) => x.id === plantId);
+        if (p && (p.listPhotoId || '') !== photoId) { p.listPhotoId = photoId; changed.push(p); }
+      });
+      if (changed.length) await dbPutMany('plants', changed);
+      $('wordPhotoDialog').close();
+      exportPhotoList(wpList);
+    });
     document.querySelectorAll('[data-wapc]').forEach((b) => b.addEventListener('click', () => {
       const kind = b.dataset.wapc;
       try { localStorage.setItem(WA_PC_KEY, kind); } catch (_) { /* ignore */ }
