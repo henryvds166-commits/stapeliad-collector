@@ -918,6 +918,7 @@
     'Stapeliad Collector v2.2': 'Stapeliad-versamelaar v2.2',
     '💬 From WhatsApp': '💬 Uit WhatsApp',
     '📷 Choose the photo for each plant': '📷 Kies die foto vir elke plant',
+    '📷 Include a photo of each plant (WhatsApp)': '📷 Sluit ’n foto van elke plant in (WhatsApp)',
     'Use the flower-face photo for all': 'Gebruik die blomgesig-foto vir almal',
     '📄 Make the Word document': '📄 Maak die Word-dokument',
     '💬 Send it with WhatsApp on this PC': '💬 Stuur dit met WhatsApp op hierdie rekenaar',
@@ -1180,7 +1181,7 @@
     '✍️ Done, I’ve written it on the pot': '✍️ Klaar, ek het dit op die pot geskryf',
     'Later': 'Later'
   });
-  Object.assign(AF, { '📷 Include a photo of each plant': '📷 Sluit ’n foto van elke plant in' });
+  Object.assign(AF, { '📷 Include a photo of each plant': '📷 Sluit ’n foto van elke plant in', '📷 Include a photo of each plant (WhatsApp and Word)': '📷 Sluit ’n foto van elke plant in (WhatsApp en Word)' });
   Object.assign(AF, { 'Show where I got each plant': 'Wys waar ek elke plant gekry het', '👋 Show the Welcome steps again': '👋 Wys weer die Welkom-stappe' });
   // ======== v1.7.2: new species and natural hybrids ========
   Object.assign(AF, {

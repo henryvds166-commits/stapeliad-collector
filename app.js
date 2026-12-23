@@ -3446,12 +3446,16 @@ window.__showUpdateFix = function () {
   }
   const sortForList = (list) => [...list].sort((a, b) => (b.genus === UNNAMED_GENUS) - (a.genus === UNNAMED_GENUS) || (a.genus || '').localeCompare(b.genus || '') || a.scientificName.localeCompare(b.scientificName) || String(a.colourForm || '').localeCompare(String(b.colourForm || '')));
   let wpList = [];
+  let wpDone = null;
   const wpPick = new Map();
-  function openWordPhotoChooser(list) {
+  function openWordPhotoChooser(list, opts = {}) {
     wpList = list;
+    wpDone = opts.onDone || exportPhotoList;
     wpPick.clear();
+    $('wpMake').textContent = opts.button || L('📄 Make the Word document', '📄 Maak die Word-dokument');
+    $('wpLeadText').innerHTML = opts.lead || L('Tap the photo you want in the Word list next to each plant, or <b>No photo</b>. The app remembers your choice for next time.', 'Tik die foto wat jy in die Word-lys wil hê langs elke plant, of <b>Geen foto</b>. Die app onthou jou keuse vir volgende keer.');
     const withPh = sortForList(list).filter((p) => p.photos.length);
-    if (!withPh.length) { exportPhotoList(list); return; }
+    if (!withPh.length) { wpDone(list); return; }
     $('wpList').innerHTML = withPh.map((p) => {
       const cur = bestPhoto(p);
       const sel = cur ? cur.id : 'none';
@@ -3464,7 +3468,7 @@ window.__showUpdateFix = function () {
     $('wpNote').textContent = without ? L(`${without} plant${without === 1 ? '' : 's'} without a photo will be listed without one.`, `${without} plant${without === 1 ? '' : 'e'} sonder ’n foto sal sonder een gelys word.`) : '';
     $('wordPhotoDialog').showModal();
   }
-  async function exportPhotoList(list) {
+  async function exportPhotoList(list, sale = false) {
     const af = isAf();
     showNotice(af ? 'Besig om die Word-dokument met foto’s te maak…' : 'Making the Word document with photos…');
     const sorted = [...list].sort((a, b) => (b.genus === UNNAMED_GENUS) - (a.genus === UNNAMED_GENUS) || (a.genus || '').localeCompare(b.genus || '') || a.scientificName.localeCompare(b.scientificName) || String(a.colourForm || '').localeCompare(String(b.colourForm || '')));
@@ -3475,8 +3479,12 @@ window.__showUpdateFix = function () {
     const subtitle = (af
       ? `${state.ownerName ? `Versameling van ${state.ownerName} · ` : ''}${sorted.length} ${sorted.length === 1 ? 'plant' : 'plante'} in ${genera.size} ${genera.size === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`
       : `${state.ownerName ? `Collection of ${state.ownerName} · ` : ''}${sorted.length} ${sorted.length === 1 ? 'plant' : 'plants'} in ${genera.size} ${genera.size === 1 ? 'genus' : 'genera'} · ${fmtDate(todayISO())}`);
-    body.push(wPara([{ text: af ? 'Stapeliad-versamelaar — Plantlys met foto’s' : 'Stapeliad Collector — Plant list with photos', bold: true, size: 36, color: '183D32' }], { spaceAfter: 60 }));
-    body.push(wPara([{ text: subtitle, size: 20, color: '68766F' }], { spaceAfter: trialLocked() ? 60 : 240 }));
+    const saleTotal = list.reduce((s, p) => s + (p.forSaleQty || 1), 0);
+    const saleSub = af
+      ? `${state.ownerName ? `Van ${state.ownerName} · ` : ''}${list.length} ${list.length === 1 ? 'soort' : 'soorte'}, ${saleTotal} ${saleTotal === 1 ? 'plant' : 'plante'} altesaam · ${fmtDate(todayISO())}`
+      : `${state.ownerName ? `From ${state.ownerName} · ` : ''}${list.length} kind${list.length === 1 ? '' : 's'}, ${saleTotal} plant${saleTotal === 1 ? '' : 's'} in total · ${fmtDate(todayISO())}`;
+    body.push(wPara([{ text: sale ? (af ? '🛒 Plante te koop' : '🛒 Plants for sale') : (af ? 'Stapeliad-versamelaar — Plantlys met foto’s' : 'Stapeliad Collector — Plant list with photos'), bold: true, size: 36, color: '183D32' }], { spaceAfter: 60 }));
+    body.push(wPara([{ text: sale ? saleSub : subtitle, size: 20, color: '68766F' }], { spaceAfter: trialLocked() ? 60 : 240 }));
     if (trialLocked()) body.push(wPara([{ text: af ? 'DEMO-KOPIE — gemaak met die demo-weergawe van Stapeliad-versamelaar' : 'DEMO COPY — made with the demo version of Stapeliad Collector', bold: true, size: 18, color: '9A7A2A' }], { spaceAfter: 240 }));
     const PHOTO_W = 1980000; // 5.5 cm
     const MAX_H = 2340000;  // 6.5 cm
@@ -3511,13 +3519,15 @@ window.__showUpdateFix = function () {
       if (p.acceptedName) lines.push(wPara([{ text: `→ ${p.acceptedName}`, italic: true, size: 20, color: '68766F' }], { spaceAfter: 40 }));
       if (p.hybrid && p.parentage) lines.push(wPara([{ text: `${af ? 'Ouers' : 'Parents'}: ${p.parentage}`, size: 20 }], { spaceAfter: 40 }));
       if (p.colourForm) lines.push(wPara([{ text: `${af ? 'Kleurvorm' : 'Colour form'}: `, size: 20, color: '68766F' }, { text: window.t ? window.t(p.colourForm) : p.colourForm, size: 20 }], { spaceAfter: 40 }));
-      if ((p.quantity || 1) > 1) lines.push(wPara([{ text: `${af ? 'Hoeveel' : 'How many'}: `, size: 20, color: '68766F' }, { text: String(p.quantity), size: 20 }], { spaceAfter: 40 }));
-      if (p.status === 'reference') lines.push(wPara([{ text: af ? 'Wenslys' : 'Wishlist', size: 18, color: '9A7A2A' }], { spaceAfter: 40 }));
-      if (p.forSale && isPot(p)) lines.push(wPara([{ text: `🛒 ${af ? 'Te koop' : 'For sale'}${p.forSaleQty > 1 ? ` (${p.forSaleQty})` : ''}`, size: 20, color: '1F6B2E', bold: true }], { spaceAfter: 40 }));
+      if (sale) lines.push(wPara([{ text: `${p.forSaleQty || 1} ${af ? 'beskikbaar' : 'available'}`, size: 24, color: '1F6B2E', bold: true }], { spaceAfter: 40 }));
+      if (!sale && (p.quantity || 1) > 1) lines.push(wPara([{ text: `${af ? 'Hoeveel' : 'How many'}: `, size: 20, color: '68766F' }, { text: String(p.quantity), size: 20 }], { spaceAfter: 40 }));
+      if (!sale && p.status === 'reference') lines.push(wPara([{ text: af ? 'Wenslys' : 'Wishlist', size: 18, color: '9A7A2A' }], { spaceAfter: 40 }));
+      if (!sale && p.forSale && isPot(p)) lines.push(wPara([{ text: `🛒 ${af ? 'Te koop' : 'For sale'}${p.forSaleQty > 1 ? ` (${p.forSaleQty})` : ''}`, size: 20, color: '1F6B2E', bold: true }], { spaceAfter: 40 }));
       rows.push(`<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="3400" w:type="dxa"/></w:tcPr>${pic}</w:tc><w:tc><w:tcPr><w:tcW w:w="6238" w:type="dxa"/></w:tcPr>${lines.join('')}</w:tc></w:tr>`);
     }
     flush();
-    if (state.license) body.push(wPara([{ text: `${af ? 'Stapeliad-versamelaar · Gelisensieer aan' : 'Stapeliad Collector · Licensed to'} ${state.license.name}`, italic: true, size: 18, color: '68766F' }], { spaceBefore: 360 }));
+    if (sale) body.push(wPara([{ text: af ? 'Pryse, afhaal en pos: kontak die verkoper.' : 'Prices, collection and postage: please contact the seller.', italic: true, size: 20, color: '68766F' }], { spaceBefore: 360 }));
+    if (state.license) body.push(wPara([{ text: `${af ? 'Stapeliad-versamelaar · Gelisensieer aan' : 'Stapeliad Collector · Licensed to'} ${state.license.name}`, italic: true, size: 18, color: '68766F' }], { spaceBefore: sale ? 120 : 360 }));
     const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -3536,10 +3546,13 @@ window.__showUpdateFix = function () {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${af ? 'stapeliad-plantlys-met-fotos' : 'stapeliad-plant-list-with-photos'}-${todayISO()}.docx`;
+    a.download = sale ? `${af ? 'stapeliad-plante-te-koop-met-fotos' : 'stapeliad-plants-for-sale-with-photos'}-${todayISO()}.docx` : `${af ? 'stapeliad-plantlys-met-fotos' : 'stapeliad-plant-list-with-photos'}-${todayISO()}.docx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    showNotice(af ? `Plantlys met foto’s as Word-dokument uitgevoer: ${sorted.length} plante, ${withPhoto} met ’n foto.` : `Plant list with photos exported as a Word document: ${sorted.length} plants, ${withPhoto} with a photo.`);
+    const shown = sorted.filter((p) => bestPhoto(p)).length;
+    showNotice(sale
+      ? (af ? `Plante te koop as Word-dokument uitgevoer: ${sorted.length} soorte, ${shown} met ’n foto.` : `Plants for sale exported as a Word document: ${sorted.length} kinds, ${shown} with a photo.`)
+      : (af ? `Plantlys met foto’s as Word-dokument uitgevoer: ${sorted.length} plante, ${shown} met ’n foto.` : `Plant list with photos exported as a Word document: ${sorted.length} plants, ${shown} with a photo.`));
   }
 
   function exportShareList() {
@@ -4477,6 +4490,8 @@ window.__showUpdateFix = function () {
     }
 
     $('whatsNewOk').addEventListener('click', () => $('whatsNewDialog').close());
+    try { $('saleWithPhotos').checked = localStorage.getItem('stapeliad-sale-photos') === '1'; } catch (_) { /* ignore */ }
+    $('saleWithPhotos').addEventListener('change', () => { try { localStorage.setItem('stapeliad-sale-photos', $('saleWithPhotos').checked ? '1' : ''); } catch (_) { /* ignore */ } });
     $('wpList').addEventListener('click', (e) => {
       const b = e.target.closest('[data-wp-photo]');
       if (!b) return;
@@ -4501,7 +4516,7 @@ window.__showUpdateFix = function () {
       });
       if (changed.length) await dbPutMany('plants', changed);
       $('wordPhotoDialog').close();
-      exportPhotoList(wpList);
+      (wpDone || exportPhotoList)(wpList);
     });
     document.querySelectorAll('[data-wapc]').forEach((b) => b.addEventListener('click', () => {
       const kind = b.dataset.wapc;
@@ -5382,6 +5397,13 @@ window.__showUpdateFix = function () {
   function exportSaleList() {
     const list = state.plants.filter((p) => p.forSale && p.status !== 'deceased');
     if (!list.length) { showNotice(L('No plants are marked for sale yet.', 'Nog geen plante is as te koop gemerk nie.')); return; }
+    if ($('saleWithPhotos').checked) {
+      openWordPhotoChooser(list, {
+        onDone: (l) => exportPhotoList(l, true),
+        lead: L('Tap the photo buyers should see for each plant, or <b>No photo</b>. The app remembers your choice for next time.', 'Tik die foto wat kopers vir elke plant moet sien, of <b>Geen foto</b>. Die app onthou jou keuse vir volgende keer.')
+      });
+      return;
+    }
     const af = isAf();
     const byGenus = new Map();
     list.forEach((p) => {
@@ -5452,9 +5474,98 @@ window.__showUpdateFix = function () {
     if (trialLocked()) lines.push(af ? '(Gemaak met die demo van Stapeliad-versamelaar)' : '(Made with the demo of Stapeliad Collector)');
     return { text: lines.join('\n'), count: list.length };
   }
+  // v2.2: sale pictures, one per plant, with name, colour form and how many written on the picture
+  function loadImage(src) {
+    return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  }
+  function fitText(g, text, max, size, weight, style) {
+    let s = size;
+    do { g.font = `${style || ''} ${weight || 400} ${s}px Inter, system-ui, sans-serif`; s -= 2; } while (g.measureText(text).width > max && s > 18);
+  }
+  async function salePicture(p) {
+    const ph = bestPhoto(p);
+    const im = ph ? await loadImage(safeImageUrl(ph.dataUrl)) : null;
+    if (!im) return null;
+    const W = 1080, PAD = 44, BAND = 200;
+    const ih = Math.min(Math.round(W * im.naturalHeight / im.naturalWidth), 1350);
+    const c = document.createElement('canvas'); c.width = W; c.height = ih + BAND;
+    const g = c.getContext('2d');
+    // photo, cropped to fit (cover)
+    const sc = Math.max(W / im.naturalWidth, ih / im.naturalHeight);
+    const sw = W / sc, sh = ih / sc;
+    g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, 0, 0, W, ih);
+    g.fillStyle = '#183d32'; g.fillRect(0, ih, W, BAND);
+    g.fillStyle = '#ffffff'; g.textBaseline = 'alphabetic';
+    const name = showName(p);
+    fitText(g, name, W - PAD * 2, 54, 700, p.unnamed ? '' : 'italic');
+    g.fillText(name, PAD, ih + 72);
+    const qty = p.forSaleQty || 1;
+    const line2 = [p.colourForm ? (window.t ? window.t(p.colourForm) : p.colourForm) : '', L(`${qty} available`, `${qty} beskikbaar`)].filter(Boolean).join('  ·  ');
+    g.fillStyle = '#e9cf8a'; fitText(g, line2, W - PAD * 2, 38, 600);
+    g.fillText(line2, PAD, ih + 128);
+    g.fillStyle = 'rgba(255,255,255,.72)';
+    const who = (state.ownerName || '').trim();
+    const foot = `🌵 ${L('For sale', 'Te koop')}${who ? ` · ${who}` : ''} · ${fmtDate(todayISO())}`;
+    fitText(g, foot, W - PAD * 2, 26, 500);
+    g.fillText(foot, PAD, ih + 176);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.86));
+    if (!blob) return null;
+    const safe = name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    return { blob, name: `${safe || 'plant'}.jpg` };
+  }
+  async function sendSalePhotos(list) {
+    const { text } = saleListText();
+    const sorted = sortForList(list);
+    showNotice(L('Making the sale pictures…', 'Besig om die verkoopprente te maak…'));
+    const pics = [];
+    for (const p of sorted) { const pic = await salePicture(p); if (pic) pics.push(pic); }
+    const n = pics.length;
+    const num = (k) => String(k + 1).padStart(2, '0');
+    const files = pics.map((pic, k) => new File([pic.blob], `for-sale-${num(k)}-${pic.name}`, { type: 'image/jpeg' }));
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch (_) { copied = false; }
+    const phone = window.matchMedia?.('(pointer: coarse)').matches;
+    const MAX = 30;
+    if (phone && files.length && navigator.canShare && navigator.share) {
+      const batch = files.slice(0, MAX);
+      let ok = false;
+      try { ok = navigator.canShare({ files: batch }); } catch (_) { ok = false; }
+      if (ok) {
+        try {
+          await navigator.share({ files: batch, text });
+          showNotice(L(`✅ ${batch.length} sale picture${batch.length === 1 ? '' : 's'} sent.${copied ? ' The list text was also copied: if WhatsApp did not add it, press and hold in the message box and tap Paste.' : ''}${files.length > MAX ? ` WhatsApp takes ${MAX} pictures at a time: tap Send again for the rest.` : ''}`,
+            `✅ ${batch.length} verkoopprent${batch.length === 1 ? '' : 'e'} gestuur.${copied ? ' Die lys se teks is ook gekopieer: as WhatsApp dit nie bygevoeg het nie, druk en hou in die boodskapblokkie en tik Plak.' : ''}${files.length > MAX ? ` WhatsApp neem ${MAX} prente op ’n slag: tik weer Stuur vir die res.` : ''}`));
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') { showNotice(L('Not sent. Tap Send sale list to WhatsApp again when you are ready.', 'Nie gestuur nie. Tik weer Stuur verkooplys na WhatsApp wanneer jy gereed is.')); return; }
+        }
+      }
+    }
+    // PC (or no share menu): save the pictures, then the collector attaches them in their own WhatsApp
+    files.forEach((f, k) => setTimeout(() => {
+      const url = URL.createObjectURL(f);
+      const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }, k * 350));
+    const kind = waPcChoice();
+    const app = kind === 'business' ? 'WhatsApp Business' : kind === 'web' ? 'WhatsApp Web' : L('WhatsApp (or WhatsApp Business)', 'WhatsApp (of WhatsApp Business)');
+    if (kind === 'web') window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+    showNotice(L(`✅ ${n} sale picture${n === 1 ? '' : 's'} saved in Downloads (names start with “for-sale-”). If the browser asks, allow it to download several files. In ${app}, open the chat or group, click 📎 › Photos & videos, choose the pictures and send.${copied ? ' The list text is copied: click in the message box and press Ctrl+V to paste it.' : ''}`,
+      `✅ ${n} verkoopprent${n === 1 ? '' : 'e'} in Downloads gestoor (name begin met “for-sale-”). As die blaaier vra, laat dit toe om verskeie lêers af te laai. Maak in ${app} die klets of groep oop, klik 📎 › Foto’s en video’s, kies die prente en stuur.${copied ? ' Die lys se teks is gekopieer: klik in die boodskapblokkie en druk Ctrl+V om dit te plak.' : ''}`), true);
+  }
+
   async function sendSaleWhatsApp() {
     const { text, count } = saleListText();
     if (!count) { showNotice(L('No plants are marked for sale yet.', 'Nog geen plante is as te koop gemerk nie.')); return; }
+    if ($('saleWithPhotos').checked) {
+      const list = state.plants.filter((p) => p.forSale && p.status !== 'deceased');
+      openWordPhotoChooser(list, {
+        onDone: sendSalePhotos,
+        button: L('📲 Make the pictures and send', '📲 Maak die prente en stuur'),
+        lead: L('Tap the photo to show buyers for each plant. The name, colour form and how many are written on each picture.', 'Tik die foto wat kopers vir elke plant moet sien. Die naam, kleurvorm en hoeveel word op elke prent geskryf.')
+      });
+      return;
+    }
     const url = waTextLink(text);
     if (url.length <= 7000) {
       window.open(url, '_blank', 'noopener');
